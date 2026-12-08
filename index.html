@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fart Together — Online</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#f4f7fb;font:16px system-ui,Arial;display:flex;justify-content:center;min-height:100vh}
+main{width:min(980px,100%);padding:22px}.panel{background:#1b293b;border:1px solid #34465d;border-radius:16px;padding:16px;margin-bottom:14px}
+h1{margin:0 0 6px;font-size:28px}.muted{color:#aab8ca;font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input{background:#0e1725;border:1px solid #52647a;border-radius:10px;padding:12px;color:white;font-size:16px;min-width:130px}
+button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;background:#a6e36f;color:#17220e;cursor:pointer}button.secondary{background:#34465d;color:#fff}button:disabled{opacity:.5;cursor:default}
+#gameWrap{position:relative}canvas{display:block;width:100%;height:auto;max-height:62vh;background:#153e50;border-radius:14px;border:1px solid #496477;touch-action:none}
+#status{padding:9px 0;color:#c9d6e5}#roomCode{font-weight:800;letter-spacing:3px;color:#b8f28b;font-size:20px}
+.controls{display:flex;justify-content:center;gap:12px;margin-top:12px}.controls button{min-width:76px;font-size:18px}
+.hidden{display:none!important}.pill{display:inline-block;padding:4px 9px;border-radius:30px;background:#30445a;color:#cde2f5;font-size:12px}
+</style>
+</head>
+<body><main>
+<div class="panel">
+  <h1>💨 Fart Together Online</h1>
+  <div class="muted">Два игрока · один плот · одна общая река. Создай комнату и отправь код подруге.</div>
+</div>
+<section class="panel" id="lobby">
+  <div class="row" style="margin-bottom:12px">
+    <button id="createBtn">Создать комнату</button>
+    <input id="joinCode" maxlength="6" placeholder="Код комнаты">
+    <button class="secondary" id="joinBtn">Войти</button>
+  </div>
+  <div class="muted" id="connection">Подключаемся к Firebase…</div>
+  <div id="invite" class="hidden">Код для подруги: <span id="roomCode"></span> <button class="secondary" id="copyBtn">Копировать</button></div>
+</section>
+<section class="panel hidden" id="play">
+  <div class="row" style="justify-content:space-between"><span id="roomLabel" class="pill"></span><span id="players">Игроки: 1/2</span><button class="secondary" id="leaveBtn">Выйти</button></div>
+  <div id="status">Ждём второго игрока…</div>
+  <div id="gameWrap"><canvas id="game" width="900" height="560"></canvas></div>
+  <div class="controls">
+    <button class="secondary" id="leftBtn">◀</button><button id="fartBtn">💨 ПУК!</button><button class="secondary" id="rightBtn">▶</button>
+  </div>
+  <div class="muted" style="text-align:center;margin-top:8px">Клавиши: A / D или ← / → — поворот · Пробел — пук-ускорение. На телефоне — кнопки.</div>
+</section>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getDatabase, ref, set, get, update, onValue, runTransaction, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCndKmJwkKswMFEKqxa2WLohguEokDeulQ",
+  authDomain: "game-baf60.firebaseapp.com",
+  databaseURL: "https://game-baf60-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "game-baf60",
+  storageBucket: "game-baf60.firebasestorage.app",
+  messagingSenderId: "142996168808",
+  appId: "1:142996168808:web:be9d30585b9ada6d455bdd"
+};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getDatabase(app);
+const $=id=>document.getElementById(id);
+let uid=null, room=null, role=null, roomRef=null, unsub=null, state=null, input={left:false,right:false,fart:0}, remote={left:false,right:false,fart:0};
+let loop=null,lastTick=0,lastPublish=0, obstacles=[], particles=[], localScore=0;
+const canvas=$("game"),ctx=canvas.getContext("2d");
+const say=t=>$("status").textContent=t;
+function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+function initial(){return {x:450,y:390,vx:0,angle:0,speed:2,score:0,health:3,started:false,over:false,seed:Math.random(),t:0,players:{host:{fart:0},guest:{fart:0}}}}
+function cleanInput(){input={left:false,right:false,fart:0}}
+function setConnection(s){$("connection").textContent=s}
+try{
+ const cred=await signInAnonymously(auth);uid=cred.user.uid;setConnection("Подключено к Firebase ✓ Можно создавать комнату.");
+}catch(e){setConnection("Не удалось подключиться: "+e.message+" Проверь Anonymous Authentication и доступ к Firebase.");}
+async function createRoom(){
+ if(!uid)return alert("Firebase ещё не подключился.");
+ const c=code();room=c;role="host";roomRef=ref(db,"rooms/"+c);
+ try{
+  await set(roomRef,{host:uid,guest:null,state:initial(),inputs:{host:{},guest:{}}});
+  enterGame();
+ }catch(e){room=null;alert("Не удалось создать комнату: "+e.message);}
+}
+async function joinRoom(){
+ if(!uid)return alert("Firebase ещё не подключился.");
+ const c=$("joinCode").value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{6}$/.test(c))return alert("Введи шестизначный код комнаты.");
+ const rr=ref(db,"rooms/"+c);
+ try{
+  const snap=await get(rr);if(!snap.exists())return alert("Комната не найдена. Проверь код.");
+  const data=snap.val();
+  if(data.host===uid)return alert("Ты уже создатель этой комнаты.");
+  if(data.guest && data.guest!==uid)return alert("В комнате уже два игрока.");
+  const tx=await runTransaction(ref(db,"rooms/"+c+"/guest"),v=>v===null||v===uid?uid:undefined);
+  if(!tx.committed)return alert("В комнате уже два игрока.");
+  room=c;role="guest";roomRef=rr;enterGame();
+ }catch(e){alert("Не удалось войти: "+e.message);}
+}
+function enterGame(){
+ $("lobby").classList.add("hidden");$("play").classList.remove("hidden");
+ $("roomLabel").textContent="КОМНАТА "+room+" · "+(role==="host"?"ТЫ — ХОСТ":"ТЫ — ГОСТЬ");
+ $("invite").classList.toggle("hidden",role!=="host");$("roomCode").textContent=room;
+ if(unsub)unsub();
+ unsub=onValue(roomRef,s=>{
+  if(!s.exists()){say("Комната закрыта.");return;}
+  const d=s.val();state=d.state||initial();remote=(role==="host"?d.inputs?.guest:d.inputs?.host)||{};
+  $("players").textContent="Игроки: "+(d.guest?2:1)+"/2";
+  if(d.guest)say(state.over?(state.health<=0?"Плот разбился! Нажмите «Выйти» и создайте новую комнату.":"Финиш! Вы добрались до конца реки."):"Вы вдвоём! Управляйте плотом и уворачивайтесь от камней.");
+  else say("Отправь подруге код комнаты: "+room+".");
+  draw();
+ });
+ if(role==="host"){obstacles=[];for(let i=0;i<7;i++)obstacles.push({x:100+Math.random()*700,y:-i*125-80,r:18+Math.random()*18,kind:Math.random()>.5?"rock":"log"});startLoop();}
+ else startLoop();
+}
+function startLoop(){if(loop)clearInterval(loop);lastTick=performance.now();loop=setInterval(tick,50)}
+function stopLoop(){if(loop)clearInterval(loop);loop=null}
+function tick(){
+ if(!room||!state)return;
+ if(role==="host"&&!state.over){
+  const now=performance.now(),dt=Math.min(.06,(now-lastTick)/1000);lastTick=now;
+  const inpHost=input, inpGuest=remote||{};
+  const steer=(inpHost.right?1:0)-(inpHost.left?1:0)+(inpGuest.right?1:0)-(inpGuest.left?1:0);
+  state.angle=Math.max(-.8,Math.min(.8,state.angle+steer*dt*1.65));
+  const fartNow=(inpHost.fart||0)+(inpGuest.fart||0);
+  if(fartNow>0){state.speed=Math.min(8,state.speed+0.12);state.vx+=Math.sin(state.angle)*.28;}
+  else state.speed=Math.max(2.2,state.speed-.012);
+  state.vx+=Math.sin(state.angle)*dt*32;state.vx*=.985;
+  state.x=Math.max(95,Math.min(805,state.x+state.vx));
+  state.t+=dt;state.score+=state.speed*dt*3;
+  for(const o of obstacles){o.y+=state.speed*2.6;if(o.y>600){o.y=-40-Math.random()*100;o.x=90+Math.random()*720;o.r=18+Math.random()*22;o.kind=Math.random()>.5?"rock":"log";}}
+  for(const o of obstacles){if(Math.abs(o.y-state.y)<36 && Math.abs(o.x-state.x)<65){state.health--;o.y=-80;o.x=90+Math.random()*720;state.vx+=(state.x-o.x)*.02;if(state.health<=0)state.over=true;}}
+  if(state.score>1600)state.over=true;
+  if(now-lastPublish>90){lastPublish=now;update(roomRef,{state}).catch(e=>say("Ошибка синхронизации: "+e.message));}
+ }
+ draw();
+}
+function draw(){
+ if(!state)return;
+ const w=900,h=560;ctx.clearRect(0,0,w,h);
+ ctx.fillStyle="#1d6572";ctx.fillRect(0,0,w,h);
+ ctx.fillStyle="#287f88";for(let x=0;x<w;x+=90){ctx.fillRect(x+Math.sin((state.t||0)*2+x)*10,0,3,h);}
+ ctx.fillStyle="#a5d6a7";ctx.fillRect(0,0,54,h);ctx.fillRect(846,0,54,h);
+ // water ripples
+ for(let i=0;i<34;i++){let x=(i*137+(state.t||0)*55)%900,y=(i*83+(state.t||0)*90)%560;ctx.strokeStyle="rgba(210,245,235,.16)";ctx.beginPath();ctx.ellipse(x,y,13,4,0,0,Math.PI*2);ctx.stroke();}
+ for(const o of obstacles){ctx.save();ctx.translate(o.x,o.y);if(o.kind==="rock"){ctx.fillStyle="#65717a";ctx.beginPath();ctx.arc(0,0,o.r,0,7);ctx.fill();ctx.strokeStyle="#9ca9ae";ctx.lineWidth=4;ctx.stroke();}else{ctx.rotate(.25);ctx.fillStyle="#79543a";ctx.fillRect(-o.r*1.6,-10,o.r*3.2,20);ctx.restore();continue;}ctx.restore();}
+ ctx.save();ctx.translate(state.x,state.y);ctx.rotate(state.angle*.45);
+ ctx.fillStyle="#b87b42";ctx.strokeStyle="#5c351e";ctx.lineWidth=8;ctx.beginPath();ctx.roundRect(-68,-46,136,92,22);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#e0b16f";ctx.fillRect(-58,-36,116,72);
+ // characters
+ const chars=[{x:-28,color:"#e5c4a0",shirt:"#e86f62"},{x:28,color:"#b78b65",shirt:"#78a9e8"}];
+ chars.forEach((c,i)=>{ctx.fillStyle=c.shirt;ctx.beginPath();ctx.ellipse(c.x,8,18,24,0,0,7);ctx.fill();ctx.fillStyle=c.color;ctx.beginPath();ctx.arc(c.x,-20,15,0,7);ctx.fill();ctx.fillStyle="#242424";ctx.fillRect(c.x-8,-23,4,4);ctx.fillRect(c.x+5,-23,4,4);});
+ ctx.restore();
+ ctx.fillStyle="rgba(5,15,25,.7)";ctx.fillRect(16,14,230,74);ctx.fillStyle="white";ctx.font="bold 20px system-ui";ctx.fillText("❤️ "+state.health+"     🏁 "+Math.floor(state.score),30,43);ctx.font="14px system-ui";ctx.fillText("Ускорение: "+state.speed.toFixed(1),30,68);
+ if(state.over){ctx.fillStyle="rgba(5,12,22,.72)";ctx.fillRect(0,0,w,h);ctx.fillStyle="white";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(state.health<=0?"ПЛОТ РАЗБИЛСЯ":"ФИНИШ!",w/2,h/2);ctx.font="18px system-ui";ctx.fillText("Счёт: "+Math.floor(state.score),w/2,h/2+38);ctx.textAlign="left";}
+}
+async function publishInput(){if(!room||!uid)return;try{await set(ref(db,`rooms/${room}/inputs/${role}`),{left:input.left,right:input.right,fart:input.fart});}catch(e){say("Ошибка отправки управления: "+e.message)}}
+function hold(key,on){input[key]=on;publishInput()}
+function bindHold(id,key){const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();hold(key,true)});["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>hold(key,false)));}
+bindHold("leftBtn","left");bindHold("rightBtn","right");bindHold("fartBtn","fart");
+window.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")hold("left",true);if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")hold("right",true);if(e.code==="Space")hold("fart",true)});
+window.addEventListener("keyup",e=>{if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")hold("left",false);if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")hold("right",false);if(e.code==="Space")hold("fart",false)});
+$("createBtn").onclick=createRoom;$("joinBtn").onclick=joinRoom;
+$("copyBtn").onclick=()=>navigator.clipboard?.writeText(room).then(()=>$("copyBtn").textContent="Скопировано");
+$("leaveBtn").onclick=async()=>{stopLoop();if(unsub)unsub();unsub=null;cleanInput();if(role==="host"){try{await remove(roomRef)}catch(e){}}else{try{await update(roomRef,{guest:null})}catch(e){}}room=null;state=null;role=null;$("play").classList.add("hidden");$("lobby").classList.remove("hidden");$("invite").classList.add("hidden");setConnection("Ты вышла из комнаты.");};
+</script>
+</main></body></html>
