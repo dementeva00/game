@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fart Together — Online</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#f4f7fb;font:16px system-ui,Arial;display:flex;justify-content:center;min-height:100vh}main{width:min(980px,100%);padding:22px}.panel{background:#1b293b;border:1px solid #34465d;border-radius:16px;padding:16px;margin-bottom:14px}h1{margin:0 0 6px;font-size:28px}.muted{color:#aab8ca;font-size:14px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}input{background:#0e1725;border:1px solid #52647a;border-radius:10px;padding:12px;color:white;font-size:16px;min-width:130px}button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;background:#a6e36f;color:#17220e;cursor:pointer}button.secondary{background:#34465d;color:#fff}#gameWrap{position:relative}canvas{display:block;width:100%;height:auto;max-height:68vh;background:#153e50;border-radius:14px;border:1px solid #496477;touch-action:none;box-shadow:0 12px 35px #06111f88}#status{padding:9px 0;color:#c9d6e5}#roomCode{font-weight:800;letter-spacing:3px;color:#b8f28b;font-size:20px}.controls{display:flex;justify-content:center;gap:12px;margin-top:12px}.controls button{min-width:76px;font-size:18px}.hidden{display:none!important}.pill{display:inline-block;padding:4px 9px;border-radius:30px;background:#30445a;color:#cde2f5;font-size:12px}
+</style>
+</head>
+<body><main>
+<div class="panel"><h1>💨 Fart Together Online</h1><div class="muted">Два игрока · один плот · одна общая река. Создай комнату и отправь код подруге.</div></div>
+<section class="panel" id="lobby"><div class="row" style="margin-bottom:12px"><button id="createBtn">Создать комнату</button><input id="joinCode" maxlength="6" placeholder="Код комнаты"><button class="secondary" id="joinBtn">Войти</button></div><div class="muted" id="connection">Подключаемся к Firebase…</div><div id="invite" class="hidden">Код для подруги: <span id="roomCode"></span> <button class="secondary" id="copyBtn">Копировать</button></div></section>
+<section class="panel hidden" id="play"><div class="row" style="justify-content:space-between"><span id="roomLabel" class="pill"></span><span id="players">Игроки: 1/2</span><button class="secondary" id="leaveBtn">Выйти</button></div><div id="status">Ждём второго игрока…</div><div id="gameWrap"><canvas id="game" width="900" height="560"></canvas></div><div class="controls"><button class="secondary" id="leftBtn">◀</button><button id="fartBtn">💨 ПУК!</button><button class="secondary" id="rightBtn">▶</button></div><div class="controls"><button class="secondary hidden" id="restartBtn">↻ Играть снова</button></div><div class="muted" style="text-align:center;margin-top:8px">Клавиши: A / D или ← / → — баланс плота · Пробел — короткий пук. Плот не плывёт сам: каждый пук даёт небольшой импульс.</div></section>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getDatabase, ref, set, get, update, onValue, runTransaction, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+const firebaseConfig={apiKey:"AIzaSyCndKmJwkKswMFEKqxa2WLohguEokDeulQ",authDomain:"game-baf60.firebaseapp.com",databaseURL:"https://game-baf60-default-rtdb.europe-west1.firebasedatabase.app",projectId:"game-baf60",storageBucket:"game-baf60.firebasestorage.app",messagingSenderId:"142996168808",appId:"1:142996168808:web:be9d30585b9ada6d455bdd"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
+let uid=null,room=null,role=null,roomRef=null,unsub=null,state=null,input={left:false,right:false,fart:0},remote={left:false,right:false,fart:0};let loop=null,lastTick=0,lastPublish=0,lastFart={host:0,guest:0},lastPulse={host:0,guest:0};
+const canvas=$("game"),ctx=canvas.getContext("2d"),say=t=>$("status").textContent=t;
+function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+function makeObstacles(){
+ const kinds=["rock","log","whirlpool","windmill","spikeLog","mine","geyser","bumper","hammer","saw","current","hoop"];
+ return Array.from({length:12},(_,i)=>({id:i,kind:kinds[i%kinds.length],x:140+Math.random()*620,y:-45+i*92,r:20+Math.random()*13,phase:Math.random()*Math.PI*2,dir:Math.random()>.5?1:-1,hit:false}));
+}
+function initial(){return{x:450,y:390,vx:0,angle:0,angular:0,speed:0,score:0,health:3,over:false,seed:Math.random(),t:0,checkpoint:0,obstacles:makeObstacles(),particles:[],players:{host:{},guest:{}}}}
+function cleanInput(){input={left:false,right:false,fart:0}}
+function setConnection(s){$("connection").textContent=s}
+try{const cred=await signInAnonymously(auth);uid=cred.user.uid;setConnection("Подключено к Firebase ✓ Можно создавать комнату.")}catch(e){setConnection("Не удалось подключиться: "+e.message+" Проверь Anonymous Authentication и доступ к Firebase.")}
+async function createRoom(){if(!uid)return alert("Firebase ещё не подключился.");const c=code();room=c;role="host";roomRef=ref(db,"rooms/"+c);try{await set(roomRef,{host:uid,guest:null,state:initial(),inputs:{host:{},guest:{}}});enterGame()}catch(e){room=null;alert("Не удалось создать комнату: "+e.message)}}
+async function joinRoom(){if(!uid)return alert("Firebase ещё не подключился.");const c=$("joinCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return alert("Введи шестизначный код комнаты.");const rr=ref(db,"rooms/"+c);try{const snap=await get(rr);if(!snap.exists())return alert("Комната не найдена. Проверь код.");const data=snap.val();if(data.host===uid)return alert("Ты уже создатель этой комнаты.");if(data.guest&&data.guest!==uid)return alert("В комнате уже два игрока.");const tx=await runTransaction(ref(db,"rooms/"+c+"/guest"),v=>v===null||v===uid?uid:undefined);if(!tx.committed)return alert("В комнате уже два игрока.");room=c;role="guest";roomRef=rr;enterGame()}catch(e){alert("Не удалось войти: "+e.message)}}
+function enterGame(){$("lobby").classList.add("hidden");$("play").classList.remove("hidden");$("roomLabel").textContent="КОМНАТА "+room+" · "+(role==="host"?"ТЫ — ХОСТ":"ТЫ — ГОСТЬ");$("invite").classList.toggle("hidden",role!=="host");$("roomCode").textContent=room;if(unsub)unsub();unsub=onValue(roomRef,s=>{if(!s.exists()){say("Комната закрыта.");return}const d=s.val();state=d.state||initial();remote=(role==="host"?d.inputs?.guest:d.inputs?.host)||{};$("players").textContent="Игроки: "+(d.guest?2:1)+"/2";$("restartBtn").classList.toggle("hidden",!state.over);if(d.guest)say(state.over?"Раунд завершён. Можно начать заново.":"Вы вдвоём! Короткие пуки двигают плот, а разные стороны разворачивают его.");else say("Отправь подруге код комнаты: "+room+".");draw()});if(role==="host"){lastFart={host:0,guest:0};lastPulse={host:0,guest:0};}startLoop()}
+function startLoop(){if(loop)clearInterval(loop);lastTick=performance.now();loop=setInterval(tick,50)}function stopLoop(){if(loop)clearInterval(loop);loop=null}
+function burst(side,now){
+ // A short, controllable thrust: one tap is deliberately gentle.
+ state.speed=Math.min(2.35,state.speed+0.48);
+ const sign=side==="host"?-1:1;
+ state.angular+=sign*0.095;
+ state.vx+=sign*0.45;
+ for(let i=0;i<13;i++)state.particles.push({x:side==="host"?state.x-30:state.x+30,y:state.y+34,vx:(Math.random()-.5)*2.8,vy:1+Math.random()*2.2,life:.55+Math.random()*.35,size:5+Math.random()*9,kind:"gas"});
+}
+function tick(){
+ if(!room||!state)return;
+ if(role==="host"&&!state.over){
+  const now=performance.now(),dt=Math.min(.06,(now-lastTick)/1000);lastTick=now;
+  const ih=input,ig=remote||{};
+  // New press gives a single puff; holding repeats gently with a pause.
+  for(const [side,inp] of [["host",ih],["guest",ig]]){
+   const down=!!inp.fart;
+   if(down && (!lastFart[side] || now-lastPulse[side]>620)){burst(side,now);lastPulse[side]=now;}
+   lastFart[side]=down?1:0;
+  }
+  const steer=(ih.right?1:0)-(ih.left?1:0)+(ig.right?1:0)-(ig.left?1:0);
+  state.angular+=steer*dt*0.9;
+  // Drag naturally brings the raft to a complete stop; no hidden river propulsion.
+  state.speed=Math.max(0,state.speed-dt*0.58);
+  if(state.speed<0.035)state.speed=0;
+  state.angular*=Math.pow(.91,dt*20);
+  state.angle=Math.max(-1.35,Math.min(1.35,state.angle+state.angular));
+  state.vx*=Math.pow(.94,dt*20);
+  state.x=Math.max(110,Math.min(790,state.x+state.vx*dt*16));
+  // The river animates all the time, but the course only advances when the raft has thrust.
+  state.t+=dt;
+  if(state.speed>0){
+   state.score+=state.speed*dt*2.2;
+   for(const o of state.obstacles||[]){
+    const flow=o.kind==="whirlpool"?0.78:1;
+    o.y+=state.speed*105*dt*flow;
+    o.phase+=dt*(o.kind==="windmill"?2.8:o.kind==="whirlpool"?1.6:1.1);
+    if(o.kind==="windmill"||o.kind==="geyser"||o.kind==="saw"||o.kind==="hammer")o.x+=Math.sin(o.phase)*dt*22;
+    if(o.y>620){o.y=-90-Math.random()*180;o.x=125+Math.random()*650;o.hit=false;o.phase=Math.random()*6.28;}
+   }
+   // Currents and whirlpools gently pull the raft sideways and rotate it.
+   for(const o of state.obstacles||[]){
+    const dx=o.x-state.x,dy=o.y-state.y,dist=Math.hypot(dx,dy);
+    if(o.kind==="whirlpool"&&dist<145){const pull=(1-dist/145)*0.85;state.vx+=Math.sign(dx)*pull*dt*8;state.angular+=Math.sign(dx)*pull*dt*.22;}
+    if(o.kind==="current"&&dist<125){state.vx+=o.dir*(1-dist/125)*dt*5;state.angular+=o.dir*(1-dist/125)*dt*.12;}
+    if(o.kind==="geyser"&&dist<72&&!o.hit){state.vx+=(Math.random()-.5)*1.8;state.speed=Math.min(2.5,state.speed+.12);o.hit=true;}
+    if(dist<50&&!o.hit&&["rock","log","spikeLog","mine","windmill","hammer","saw","hoop"].includes(o.kind)){
+     o.hit=true;state.health--;state.vx+=(state.x-o.x)*.018;state.angular+=(Math.random()-.5)*.8;
+     for(let k=0;k<18;k++)state.particles.push({x:state.x,y:state.y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:.6,size:3+Math.random()*6,kind:"splash"});
+     if(state.health<=0)state.over=true;
+    }
+   }
+   if(state.score>2200)state.over=true;
+  }
+  // Keep the raft physically still when no force is applied.
+  if(state.speed===0){state.vx*=.8;state.angular*=.9;}
+  state.particles=(state.particles||[]).filter(p=>p.life>0);
+  for(const p of state.particles){p.x+=p.vx;p.y+=p.vy;p.life-=dt;p.vy*=.98;}
+  if(now-lastPublish>100){lastPublish=now;update(roomRef,{state}).catch(e=>say("Ошибка синхронизации: "+e.message));}
+ }
+ draw();
+}
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function drawObstacle(o,tm){
+ ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.phase*.35+tm*(o.kind==="windmill"?2.1:o.kind==="saw"?1.8:o.kind==="hammer"?1.25:o.kind==="hoop"?.65:0));
+ if(o.kind==="rock"){
+  ctx.fillStyle="#52616a";ctx.strokeStyle="#aebdc0";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-o.r,-7);ctx.lineTo(-o.r*.55,-o.r);ctx.lineTo(o.r*.55,-o.r*.85);ctx.lineTo(o.r,0);ctx.lineTo(o.r*.45,o.r*.8);ctx.lineTo(-o.r*.65,o.r*.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#87969a";ctx.beginPath();ctx.ellipse(-5,-7,8,4,-.4,0,Math.PI*2);ctx.fill();
+ }else if(o.kind==="log"||o.kind==="spikeLog"){
+  ctx.fillStyle="#80502f";ctx.strokeStyle="#d6a36a";ctx.lineWidth=4;roundedRect(-o.r*1.6,-12,o.r*3.2,24,10);ctx.fill();ctx.stroke();ctx.strokeStyle="#4b2b1d";ctx.lineWidth=2;for(let x=-o.r;x<o.r*1.5;x+=12){ctx.beginPath();ctx.moveTo(x,-9);ctx.lineTo(x,9);ctx.stroke();}
+  if(o.kind==="spikeLog"){ctx.fillStyle="#d7e0e0";for(let x=-o.r*1.35;x<o.r*1.5;x+=15){ctx.beginPath();ctx.moveTo(x,-10);ctx.lineTo(x-5,-24);ctx.lineTo(x+5,-24);ctx.closePath();ctx.fill();}}
+ }else if(o.kind==="whirlpool"){
+  ctx.rotate(-o.phase-tm*.8);for(let n=0;n<4;n++){ctx.strokeStyle=`rgba(190,245,245,${.8-n*.14})`;ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,o.r+n*9,n*.8,o.phase+n*1.8);ctx.stroke();}ctx.fillStyle="#124d70";ctx.beginPath();ctx.arc(0,0,8,0,7);ctx.fill();
+ }else if(o.kind==="windmill"){
+  ctx.fillStyle="#e4c15b";ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill();ctx.fillStyle="#f3e7c2";for(let n=0;n<4;n++){ctx.rotate(Math.PI/2);roundedRect(-5,-o.r*1.7,10,o.r*1.7,5);ctx.fill();}ctx.strokeStyle="#7e5b35";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,o.r*1.7,0,7);ctx.stroke();
+ }else if(o.kind==="mine"){
+  ctx.fillStyle="#d94d4d";ctx.strokeStyle="#ffd2a8";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,o.r*.75,0,7);ctx.fill();ctx.stroke();for(let n=0;n<8;n++){ctx.rotate(Math.PI/4);ctx.fillStyle="#6e777b";ctx.fillRect(-3,-o.r*1.25,6,12);}ctx.fillStyle="#fff0c2";ctx.beginPath();ctx.arc(-5,-5,4,0,7);ctx.fill();
+ }else if(o.kind==="geyser"){
+  ctx.fillStyle="rgba(160,239,255,.35)";ctx.beginPath();ctx.ellipse(0,0,o.r*1.4,o.r*.8,0,0,7);ctx.fill();ctx.strokeStyle="#c5f8ff";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,12);ctx.quadraticCurveTo(-15,-o.r,4,-o.r*1.7);ctx.quadraticCurveTo(22,-o.r,0,12);ctx.stroke();
+ }else if(o.kind==="hammer"){
+  ctx.strokeStyle="#76513a";ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(0,-o.r*1.9);ctx.lineTo(0,0);ctx.stroke();ctx.fillStyle="#68757c";ctx.strokeStyle="#d4e0df";ctx.lineWidth=4;roundedRect(-o.r*1.15,-10,o.r*2.3,25,7);ctx.fill();ctx.stroke();
+ }else if(o.kind==="saw"){
+  ctx.fillStyle="#aebbc0";ctx.strokeStyle="#eef5ef";ctx.lineWidth=3;for(let n=0;n<12;n++){ctx.rotate(Math.PI/6);ctx.beginPath();ctx.moveTo(-5,-o.r*.65);ctx.lineTo(0,-o.r*1.25);ctx.lineTo(5,-o.r*.65);ctx.closePath();ctx.fill();ctx.stroke();}ctx.beginPath();ctx.arc(0,0,o.r*.65,0,7);ctx.fill();ctx.stroke();ctx.fillStyle="#394c58";ctx.beginPath();ctx.arc(0,0,5,0,7);ctx.fill();
+ }else if(o.kind==="current"){
+  ctx.rotate(Math.sin(tm+o.phase)*.18);ctx.strokeStyle="rgba(196,250,255,.9)";ctx.lineWidth=5;for(let n=0;n<3;n++){ctx.beginPath();ctx.moveTo(-o.r*1.4,n*13-13);ctx.quadraticCurveTo(0,n*13-28,o.r*1.4,n*13-13);ctx.stroke();}ctx.fillStyle="#e5ffff";ctx.font="bold 16px system-ui";ctx.textAlign="center";ctx.fillText(o.dir>0?"➜":"⬅",0,5);ctx.textAlign="left";
+ }else if(o.kind==="hoop"){
+  ctx.strokeStyle="#f5d16b";ctx.lineWidth=8;ctx.beginPath();ctx.ellipse(0,0,o.r*1.7,o.r*.8,Math.sin(tm+o.phase)*.3,0,7);ctx.stroke();ctx.strokeStyle="#fff1b8";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,o.r*1.7,o.r*.8,Math.sin(tm+o.phase)*.3,0,7);ctx.stroke();
+ }else if(o.kind==="bumper"){
+  ctx.fillStyle="#e77c4d";ctx.strokeStyle="#ffe0a6";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,o.r,0,7);ctx.fill();ctx.stroke();ctx.fillStyle="#fff0c2";ctx.beginPath();ctx.arc(-5,-6,5,0,7);ctx.fill();
+ }
+ ctx.restore();
+}
+function draw(){
+ if(!state)return;const w=900,h=560,tm=state.t||0;ctx.clearRect(0,0,w,h);
+ // River depth and animated current lanes
+ const water=ctx.createLinearGradient(0,0,w,h);water.addColorStop(0,"#126078");water.addColorStop(.5,"#23899a");water.addColorStop(1,"#104d6c");ctx.fillStyle=water;ctx.fillRect(0,0,w,h);
+ for(let lane=0;lane<7;lane++){ctx.beginPath();for(let y=-30;y<h+40;y+=12){const x=85+lane*120+Math.sin(y*.018+tm*1.7+lane)*23;ctx.lineTo(x,y);}ctx.strokeStyle=lane%2?"rgba(188,244,238,.12)":"rgba(91,211,214,.18)";ctx.lineWidth=lane%2?3:7;ctx.stroke();}
+ // River banks, rocks and foamy edges
+ ctx.fillStyle="#4d8c58";ctx.fillRect(0,0,42,h);ctx.fillRect(858,0,42,h);ctx.fillStyle="#b6c77b";ctx.fillRect(42,0,12,h);ctx.fillRect(846,0,12,h);
+ for(let i=0;i<18;i++){let y=(i*41+tm*65)%600-20;ctx.fillStyle=i%2?"#547b4d":"#718f57";ctx.beginPath();ctx.ellipse(18+(i%3)*7,y,12,22,.3,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(880-(i%3)*7,y+16,12,22,-.3,0,7);ctx.fill();}
+ // Current streaks keep the river alive even while raft is stopped.
+ for(let i=0;i<48;i++){const x=(i*83+Math.sin(i*3)*25)%850+25,y=(i*97+tm*105)%590-15;ctx.strokeStyle="rgba(220,255,255,.28)";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+8,y+9,x-3,y+19);ctx.stroke();}
+ // Hazards and floating debris
+ for(const o of state.obstacles||[])drawObstacle(o,tm);
+ // Checkpoint gate, appearing as a landmark farther down the course
+ const gateY=70+Math.sin(tm*.7)*8;ctx.fillStyle="#f2d36e";ctx.fillRect(75,gateY,750,7);ctx.fillRect(75,gateY,9,54);ctx.fillRect(816,gateY,9,54);ctx.fillStyle="#fff3c4";ctx.font="bold 16px system-ui";ctx.textAlign="center";ctx.fillText("RIVER CHECKPOINT",450,gateY-10);ctx.textAlign="left";
+ // Wake rings, then raft with rocking, tilt and wood details
+ const rocking=Math.sin(tm*5.2)*.035+state.angular*.13;
+ ctx.save();ctx.translate(state.x,state.y+Math.sin(tm*7)*2);ctx.rotate(state.angle*.34+rocking);
+ ctx.fillStyle="rgba(4,28,40,.28)";ctx.beginPath();ctx.ellipse(0,17,100,62,0,0,7);ctx.fill();
+ ctx.fillStyle="#a86b3d";ctx.strokeStyle="#56351f";ctx.lineWidth=8;ctx.beginPath();ctx.roundRect(-78,-52,156,104,28);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#d8a36a";ctx.beginPath();ctx.roundRect(-67,-42,134,84,20);ctx.fill();
+ ctx.strokeStyle="#85512e";ctx.lineWidth=4;for(let x=-48;x<=48;x+=24){ctx.beginPath();ctx.moveTo(x,-38);ctx.lineTo(x,38);ctx.stroke();}
+ const chars=[{x:-30,skin:"#d7ad87",shirt:"#ed7765",hat:"#f2d16d"},{x:30,skin:"#a97859",shirt:"#70b3e8",hat:"#a8e27d"}];
+ chars.forEach((c,i)=>{const bob=Math.sin(tm*6+i)*2;ctx.fillStyle=c.shirt;ctx.beginPath();ctx.ellipse(c.x,8+bob,18,24,0,0,7);ctx.fill();ctx.fillStyle=c.skin;ctx.beginPath();ctx.arc(c.x,-20+bob,15,0,7);ctx.fill();ctx.fillStyle="#252a30";ctx.beginPath();ctx.arc(c.x-5,-22+bob,2.4,0,7);ctx.arc(c.x+5,-22+bob,2.4,0,7);ctx.fill();ctx.fillStyle=c.hat;ctx.beginPath();ctx.ellipse(c.x,-33+bob,15,5,0,Math.PI,0);ctx.fill();});
+ // Paddles/side markers
+ ctx.fillStyle="#f2d36e";ctx.fillRect(-88,-8,14,16);ctx.fillRect(74,-8,14,16);
+ ctx.restore();
+ // Gas and splash particles
+ for(const p of state.particles||[]){ctx.globalAlpha=Math.max(0,p.life/.9);if(p.kind==="gas"){ctx.fillStyle="#b8f06d";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(1.3-p.life*.3),0,7);ctx.fill();ctx.fillStyle="rgba(225,255,151,.55)";ctx.beginPath();ctx.arc(p.x-3,p.y-4,p.size*.45,0,7);ctx.fill();}else{ctx.fillStyle="#d8fbff";ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,7);ctx.fill();}}ctx.globalAlpha=1;
+ // HUD
+ ctx.fillStyle="rgba(5,15,25,.78)";ctx.beginPath();ctx.roundRect(15,14,245,92,14);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 20px system-ui";ctx.fillText("❤️ "+state.health+"    🏁 "+Math.floor(state.score),30,44);ctx.font="14px system-ui";ctx.fillText("Импульс: "+state.speed.toFixed(1),30,70);ctx.fillStyle="#9edb73";ctx.fillRect(30,82,Math.min(200,state.speed/2.5*200),7);
+ if(state.speed===0&&!state.over){ctx.fillStyle="rgba(4,20,30,.62)";ctx.beginPath();ctx.roundRect(570,18,310,48,12);ctx.fill();ctx.fillStyle="#eaffd0";ctx.font="bold 17px system-ui";ctx.fillText("Плот ждёт вашего пука 💨",590,48);}
+ if(state.over){ctx.fillStyle="rgba(5,12,22,.76)";ctx.fillRect(0,0,w,h);ctx.fillStyle="white";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(state.health<=0?"ПЛОТ РАЗБИЛСЯ":"ФИНИШ!",w/2,h/2);ctx.font="18px system-ui";ctx.fillText("Счёт: "+Math.floor(state.score),w/2,h/2+38);ctx.textAlign="left";}
+}
+async function publishInput(){if(!room||!uid)return;try{await set(ref(db,`rooms/${room}/inputs/${role}`),{left:input.left,right:input.right,fart:input.fart})}catch(e){say("Ошибка отправки управления: "+e.message)}}function hold(key,on){input[key]=on;publishInput()}function bindHold(id,key){const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();hold(key,true)});["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>hold(key,false)))}bindHold("leftBtn","left");bindHold("rightBtn","right");bindHold("fartBtn","fart");window.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")hold("left",true);if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")hold("right",true);if(e.code==="Space")hold("fart",true)});window.addEventListener("keyup",e=>{if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")hold("left",false);if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")hold("right",false);if(e.code==="Space")hold("fart",false)});window.addEventListener("blur",()=>{cleanInput();publishInput()});$("restartBtn").onclick=async()=>{if(role!=="host"){say("Попроси хоста перезапустить раунд.");return}const fresh=initial();lastFart={host:0,guest:0};lastPulse={host:0,guest:0};await update(roomRef,{state:fresh});};
+$("createBtn").onclick=createRoom;$("joinBtn").onclick=joinRoom;$("copyBtn").onclick=()=>navigator.clipboard?.writeText(room).then(()=>$("copyBtn").textContent="Скопировано");$("leaveBtn").onclick=async()=>{stopLoop();if(unsub)unsub();unsub=null;cleanInput();if(role==="host"){try{await remove(roomRef)}catch(e){}}else{try{await update(roomRef,{guest:null})}catch(e){}}room=null;state=null;role=null;$("play").classList.add("hidden");$("lobby").classList.remove("hidden");$("invite").classList.add("hidden");setConnection("Ты вышла из комнаты.")};
+</script></main></body></html>
