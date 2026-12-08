@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fart Together 3D — Online</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#f4f7fb;font:15px system-ui,Arial;display:flex;justify-content:center;min-height:100vh}
+main{width:min(1100px,100%);padding:18px}.panel{background:#1b293b;border:1px solid #34465d;border-radius:16px;padding:15px;margin-bottom:12px}
+h1{margin:0 0 5px;font-size:26px}.muted{color:#aab8ca;font-size:13px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input{background:#0e1725;border:1px solid #52647a;border-radius:10px;padding:12px;color:white;font-size:16px;min-width:130px}
+button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;background:#a6e36f;color:#17220e;cursor:pointer}button.secondary{background:#34465d;color:#fff}
+.hidden{display:none!important}.pill{padding:4px 9px;border-radius:30px;background:#30445a;color:#cde2f5;font-size:12px}
+#stage{height:min(68vh,650px);min-height:390px;border-radius:14px;overflow:hidden;background:linear-gradient(#7cc9d3,#15546d);position:relative}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#status{padding:8px 0;color:#c9d6e5}.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px}.controls button{min-width:65px;font-size:16px}
+.help{line-height:1.55}.stats{display:flex;gap:18px;flex-wrap:wrap;font-weight:700}
+</style>
+</head>
+<body><main>
+<div class="panel"><h1>💨 Fart Together 3D</h1><div class="muted">Два игрока · один плот · одна река. Двигайтесь по плоту, балансируйте и уворачивайтесь от препятствий!</div></div>
+<section class="panel" id="lobby">
+ <div class="row" style="margin-bottom:10px"><button id="createBtn">Создать комнату</button><input id="joinCode" maxlength="6" placeholder="Код комнаты"><button class="secondary" id="joinBtn">Войти</button></div>
+ <div class="muted" id="connection">Подключаемся к Firebase…</div><div id="invite" class="hidden">Код для подруги: <b id="roomCode"></b> <button class="secondary" id="copyBtn">Копировать</button></div>
+</section>
+<section class="panel hidden" id="play">
+ <div class="row" style="justify-content:space-between"><span id="roomLabel" class="pill"></span><span id="players">Игроки: 1/2</span><button class="secondary" id="leaveBtn">Выйти</button></div>
+ <div id="status">Ждём второго игрока…</div>
+ <div class="stats"><span id="health">❤️ 3</span><span id="score">🏁 0 м</span><span id="speed">⚡ 2.0</span></div>
+ <div id="stage"></div>
+ <div class="controls"><button class="secondary" id="upBtn">▲</button><button class="secondary" id="leftBtn">◀</button><button class="secondary" id="downBtn">▼</button><button class="secondary" id="rightBtn">▶</button><button id="fartBtn">💨 ПУК!</button><button class="hidden" id="restartBtn">↻ Играть снова</button></div>
+ <div class="muted help" style="text-align:center;margin-top:9px">Хост: W A S D · Гость: стрелки. Двигайте своего персонажа по плоту: смещайтесь влево/вправо для поворота, назад для торможения, вперёд для разгона. Пробел — пук-рывок. На телефоне — кнопки.</div>
+</section>
+</main>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getDatabase, ref, set, get, update, onValue, runTransaction, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+const firebaseConfig={apiKey:"AIzaSyCndKmJwkKswMFEKqxa2WLohguEokDeulQ",authDomain:"game-baf60.firebaseapp.com",databaseURL:"https://game-baf60-default-rtdb.europe-west1.firebasedatabase.app",projectId:"game-baf60",storageBucket:"game-baf60.firebasestorage.app",messagingSenderId:"142996168808",appId:"1:142996168808:web:be9d30585b9ada6d455bdd"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
+let uid=null,room=null,role=null,roomRef=null,unsub=null,state=null,loop=null,lastTick=0,lastSync=0;
+let input={x:0,z:0,fart:0},remote={x:0,z:0,fart:0},scene,camera,renderer,raft,players={},obstacleMeshes=[],water,clock=0,localFartCooldown=0;
+const say=t=>$("status").textContent=t;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function makeInitial(){return {over:false,health:3,score:0,speed:2.4,worldZ:0,turn:0,boost:0,players:{host:{x:-.65,z:0},guest:{x:.65,z:0}},obstacles:Array.from({length:9},(_,i)=>({x:rand(-4.2,4.2),z:-12-i*10,type:Math.random()>.5?"rock":"log",hit:false})),started:true,seed:Math.random()};}
+function setConnection(t){$("connection").textContent=t}
+try{const c=await signInAnonymously(auth);uid=c.user.uid;setConnection("Подключено к Firebase ✓");}catch(e){setConnection("Ошибка Firebase: "+e.message)}
+function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+async function createRoom(){if(!uid)return alert("Firebase ещё подключается.");const c=code();room=c;role="host";roomRef=ref(db,"rooms/"+c);try{await set(roomRef,{host:uid,guest:null,state:makeInitial(),inputs:{host:{x:0,z:0,fart:0},guest:{x:0,z:0,fart:0}}});enterGame()}catch(e){alert("Не удалось создать комнату: "+e.message);room=null}}
+async function joinRoom(){if(!uid)return alert("Firebase ещё подключается.");const c=$("joinCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return alert("Введи шестизначный код.");const rr=ref(db,"rooms/"+c);try{const s=await get(rr);if(!s.exists())return alert("Комната не найдена.");const d=s.val();if(d.host===uid)return alert("Ты уже хост.");if(d.guest&&d.guest!==uid)return alert("Комната заполнена.");const tx=await runTransaction(ref(db,"rooms/"+c+"/guest"),v=>v===null||v===uid?uid:undefined);if(!tx.committed)return alert("Комната заполнена.");room=c;role="guest";roomRef=rr;enterGame()}catch(e){alert("Не удалось войти: "+e.message)}}
+function enterGame(){$("lobby").classList.add("hidden");$("play").classList.remove("hidden");$("roomLabel").textContent="КОМНАТА "+room+" · "+(role==="host"?"ХОСТ":"ГОСТЬ");$("invite").classList.toggle("hidden",role!=="host");$("roomCode").textContent=room;init3D();if(unsub)unsub();unsub=onValue(roomRef,s=>{if(!s.exists()){say("Комната закрыта.");return}const d=s.val();state=d.state||makeInitial();remote=(role==="host"?d.inputs?.guest:d.inputs?.host)||{x:0,z:0,fart:0};$("players").textContent="Игроки: "+(d.guest?2:1)+"/2";$("restartBtn").classList.toggle("hidden",!state.over);say(state.over?"Раунд завершён. Можно сыграть ещё раз!":d.guest?"Вы вдвоём! Двигайтесь по плоту и балансируйте.":"Отправь подруге код комнаты: "+room);syncScene();});startLoop()}
+function init3D(){
+ const host=$("stage");host.innerHTML="";scene=new THREE.Scene();scene.background=new THREE.Color(0x8bd5df);scene.fog=new THREE.Fog(0x8bd5df,22,85);
+ camera=new THREE.PerspectiveCamera(52,host.clientWidth/host.clientHeight,.1,150);camera.position.set(0,9,16);camera.lookAt(0,0,-12);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xdffaff,0x42664d,2));const sun=new THREE.DirectionalLight(0xfff1d2,2.4);sun.position.set(-7,15,8);sun.castShadow=true;scene.add(sun);
+ const river=new THREE.Mesh(new THREE.PlaneGeometry(15,120),new THREE.MeshStandardMaterial({color:0x1688a2,roughness:.24,metalness:.1}));river.rotation.x=-Math.PI/2;river.position.set(0,-.25,-28);scene.add(river);water=river;
+ const bankMat=new THREE.MeshStandardMaterial({color:0x68a85e,roughness:1});for(const x of [-8.2,8.2]){const bank=new THREE.Mesh(new THREE.BoxGeometry(2,1,120),bankMat);bank.position.set(x,-.1,-28);scene.add(bank)}
+ for(let i=0;i<34;i++){for(const side of [-1,1]){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,2.2,7),new THREE.MeshStandardMaterial({color:0x79502f}));trunk.position.set(side*rand(8,10),.9,-i*3.6-rand(0,4));scene.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(rand(.8,1.5),rand(2,3.2),7),new THREE.MeshStandardMaterial({color:side===1?0x287a4d:0x398b55}));crown.position.set(trunk.position.x,2.8,trunk.position.z);scene.add(crown)}}
+ raft=new THREE.Group();scene.add(raft);
+ const wood=new THREE.MeshStandardMaterial({color:0x9a6037,roughness:.85}),wood2=new THREE.MeshStandardMaterial({color:0xc38a50,roughness:.8});
+ for(let i=0;i<5;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,4.6,12),wood);log.rotation.z=Math.PI/2;log.position.set(0,.15,(i-2)*.62);log.castShadow=true;raft.add(log)}
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(4.35,.18,2.95),wood2);deck.position.y=.35;deck.castShadow=true;raft.add(deck);
+ for(const [id,color] of [["host",0xff775e],["guest",0x6bb8ff]]){const p=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.55,5,10),new THREE.MeshStandardMaterial({color,roughness:.7}));body.position.y=.85;body.castShadow=true;p.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),new THREE.MeshStandardMaterial({color:0xf0c69d}));head.position.y=1.48;head.castShadow=true;p.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.33,12,8,0,Math.PI*2,0,Math.PI*.55),new THREE.MeshStandardMaterial({color:id==="host"?0x593b2b:0x34251f}));hair.position.y=1.59;p.add(hair);for(const ex of [-.11,.11]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0x171717}));eye.position.set(ex,1.49,.285);p.add(eye)}players[id]=p;raft.add(p)}
+ createObstacleMeshes();window.addEventListener("resize",resize3D);render3D();
+}
+function createObstacleMeshes(){obstacleMeshes.forEach(o=>scene.remove(o));obstacleMeshes=[];for(let i=0;i<12;i++){const g=new THREE.Group();const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.8,1),new THREE.MeshStandardMaterial({color:0x777f82,roughness:1}));rock.scale.set(rand(.8,1.5),rand(.65,1.1),rand(.8,1.4));rock.castShadow=true;g.add(rock);scene.add(g);obstacleMeshes.push(g)}}
+function resize3D(){if(!renderer)return;const h=$("stage");camera.aspect=h.clientWidth/h.clientHeight;camera.updateProjectionMatrix();renderer.setSize(h.clientWidth,h.clientHeight)}
+function syncScene(){if(!state||!raft)return;raft.position.set(state.turn*.4,0,-7);raft.rotation.y=state.turn*.11;for(const id of ["host","guest"]){const pos=state.players?.[id]||{x:id==="host"?-.65:.65,z:0};players[id].position.set(pos.x,.42,pos.z)}state.obstacles?.forEach((o,i)=>{const m=obstacleMeshes[i];if(m){m.visible=true;m.position.set(o.x,.1,o.z);m.scale.setScalar(o.type==="log"?.8:1);m.rotation.y=o.z*.1}});$("health").textContent="❤️ "+state.health;$("score").textContent="🏁 "+Math.floor(state.score)+" м";$("speed").textContent="⚡ "+state.speed.toFixed(1)}
+function startLoop(){if(loop)clearInterval(loop);lastTick=performance.now();loop=setInterval(tick,40)}
+function tick(){if(!state||!room)return;const now=performance.now(),dt=Math.min(.06,(now-lastTick)/1000);lastTick=now;if(role==="host"&&!state.over){const p=state.players;for(const id of ["host","guest"]){const inp=id==="host"?input:remote;const pos=p[id]||(p[id]={x:id==="host"?-.65:.65,z:0});pos.x=THREE.MathUtils.clamp(pos.x+(inp.x||0)*dt*3.1,-1.75,1.75);pos.z=THREE.MathUtils.clamp(pos.z+(inp.z||0)*dt*3.1,-1.05,1.05)}
+ const lean=(p.host.x+p.guest.x)/2;const back=(p.host.z+p.guest.z)/2;state.turn=THREE.MathUtils.clamp(state.turn+lean*dt*.8,-2.8,2.8);state.speed=THREE.MathUtils.clamp(state.speed+(-back)*dt*1.35-dt*.06,1.1,7);const fart=(input.fart||0)+(remote.fart||0);if(fart>0&&state.boost<=0){state.boost=1.1;state.speed=Math.min(8.5,state.speed+2.2)}if(state.boost>0)state.boost-=dt;
+ state.score+=state.speed*dt*2.1;state.worldZ+=state.speed*dt*2.2;
+ (state.obstacles||[]).forEach(o=>{o.z+=state.speed*dt*2.5;if(o.z>5){o.z=-75-rand(0,12);o.x=rand(-5.3,5.3);o.hit=false}const raftX=state.turn*.4;if(!o.hit&&o.z> -9&&o.z< -4&&Math.abs(o.x-raftX)<1.9){o.hit=true;state.health--;state.speed=Math.max(1.2,state.speed*.62);if(state.health<=0)state.over=true}});
+ if(state.score>950)state.over=true;if(now-lastSync>100){lastSync=now;update(roomRef,{state}).catch(e=>say("Ошибка синхронизации: "+e.message))}
+ }syncScene();render3D()}
+function render3D(){if(!renderer)return;clock+=.02;if(water)water.position.z=-28+(clock%12);if(raft){raft.position.y=Math.sin(clock*2)*.07;raft.rotation.z=Math.sin(clock*1.4)*.035;camera.position.x+=(raft.position.x-camera.position.x)*.025;camera.lookAt(raft.position.x*.3,0,-12)}renderer.render(scene,camera)}
+async function publishInput(){if(!room||!role)return;try{await set(ref(db,`rooms/${room}/inputs/${role}`),{x:input.x,z:input.z,fart:input.fart})}catch(e){say("Ошибка управления: "+e.message)}}
+function setAxis(axis,v){input[axis]=v;publishInput()}
+function fart(){if(input.fart)return;input.fart=1;publishInput();setTimeout(()=>{input.fart=0;publishInput()},180)}
+function bind(id,axis,val){const el=$(id);const down=e=>{e.preventDefault();setAxis(axis,val)};const up=()=>setAxis(axis,0);el.addEventListener("pointerdown",down);["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,up))}
+bind("leftBtn","x",-1);bind("rightBtn","x",1);bind("upBtn","z",-1);bind("downBtn","z",1);$("fartBtn").addEventListener("pointerdown",e=>{e.preventDefault();fart()});
+const keyMap=()=>role==="host"?{KeyA:["x",-1],KeyD:["x",1],KeyW:["z",-1],KeyS:["z",1]}:{ArrowLeft:["x",-1],ArrowRight:["x",1],ArrowUp:["z",-1],ArrowDown:["z",1]};
+window.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();fart();return}const m=keyMap()[e.code];if(m){e.preventDefault();setAxis(m[0],m[1])}});
+window.addEventListener("keyup",e=>{const m=keyMap()[e.code];if(m)setAxis(m[0],0)});
+window.addEventListener("blur",()=>{input={x:0,z:0,fart:0};publishInput()});
+$("restartBtn").onclick=async()=>{if(role!=="host"){say("Попроси хоста нажать «Играть снова».");return}await update(roomRef,{state:makeInitial(),inputs:{host:{x:0,z:0,fart:0},guest:{x:0,z:0,fart:0}}})};
+$("createBtn").onclick=createRoom;$("joinBtn").onclick=joinRoom;$("copyBtn").onclick=()=>navigator.clipboard?.writeText(room).then(()=>$("copyBtn").textContent="Скопировано");
+$("leaveBtn").onclick=async()=>{if(loop)clearInterval(loop);loop=null;if(unsub)unsub();unsub=null;if(role==="host")await remove(roomRef).catch(()=>{});else await update(roomRef,{guest:null}).catch(()=>{});room=null;role=null;state=null;$("play").classList.add("hidden");$("lobby").classList.remove("hidden");$("invite").classList.add("hidden");if(renderer){renderer.dispose();$("stage").innerHTML=""}setConnection("Ты вышла из комнаты.")};
+</script></body></html>
