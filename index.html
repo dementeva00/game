@@ -5,108 +5,58 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Fart Together — Online</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{
-    background:#0b1420;
-    color:#f0f4f8;
-    font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
-    display:flex;justify-content:center;min-height:100vh;
-    overflow-x:hidden;
-  }
-  main{width:min(980px,100%);padding:16px 14px 28px}
-  .panel{
-    background:#152233;
-    border:1px solid #2a3d55;
-    border-radius:18px;
-    padding:16px 18px;
-    margin-bottom:14px;
-    box-shadow:0 8px 28px #00000055;
-  }
-  h1{font-size:26px;margin-bottom:4px;letter-spacing:-.3px}
-  .muted{color:#8fa3b8;font-size:14px}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  input{
-    background:#0d1724;
-    border:1px solid #3a4f68;
-    border-radius:12px;
-    padding:12px 14px;
-    color:#fff;
-    font-size:16px;
-    min-width:140px;
-    outline:none;
-  }
-  input:focus{border-color:#7ecb5a}
-  button{
-    border:0;border-radius:12px;
-    padding:12px 18px;
-    font-weight:700;
-    font-size:15px;
-    background:#9fdf6a;
-    color:#14210c;
-    cursor:pointer;
-    transition:transform .12s,filter .12s;
-  }
-  button:active{transform:scale(.96)}
-  button.secondary{background:#2c3e55;color:#e8f0f8}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  #gameWrap{position:relative;margin-top:10px}
-  canvas{
-    display:block;width:100%;height:auto;
-    max-height:68vh;
-    background:#0e3a4a;
-    border-radius:16px;
-    border:1px solid #3a5a6e;
-    touch-action:none;
-    box-shadow:0 14px 40px #02080f99;
-  }
-  #status{padding:10px 2px 2px;color:#b8c9db;font-size:15px;min-height:24px}
-  #roomCode{font-weight:800;letter-spacing:3px;color:#b4f28a;font-size:20px}
-  .controls{display:flex;justify-content:center;gap:12px;margin-top:14px}
-  .controls button{min-width:82px;font-size:18px;padding:14px 16px}
-  #fartBtn{background:#c9f06a;font-size:20px;min-width:110px}
-  .hidden{display:none!important}
-  .pill{
-    display:inline-block;
-    padding:5px 11px;
-    border-radius:30px;
-    background:#243649;
-    color:#c5d8eb;
-    font-size:12px;
-    font-weight:600;
-  }
-  .hint{text-align:center;margin-top:10px;font-size:13px;color:#7a90a8;line-height:1.45}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#071018;color:#e8f0f8;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;min-height:100vh;overflow-x:hidden}
+main{width:min(980px,100%);padding:14px 12px 24px}
+.panel{background:#122033;border:1px solid #2a4058;border-radius:18px;padding:15px 17px;margin-bottom:12px;box-shadow:0 10px 32px #00000066}
+h1{font-size:25px;margin-bottom:3px;letter-spacing:-.4px}
+.muted{color:#8aa0b8;font-size:13.5px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+input{background:#0b1522;border:1px solid #3a5168;border-radius:12px;padding:11px 13px;color:#fff;font-size:15px;min-width:130px;outline:none}
+input:focus{border-color:#7ecb5a}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px;background:#9fdf6a;color:#13210c;cursor:pointer;transition:transform .1s}
+button:active{transform:scale(.96)}
+button.secondary{background:#2a3e55;color:#e4eef8}
+#gameWrap{position:relative;margin-top:8px}
+canvas{display:block;width:100%;height:auto;max-height:70vh;background:#0a3545;border-radius:16px;border:1px solid #355a6e;touch-action:none;box-shadow:0 16px 44px #02080f99}
+#status{padding:9px 2px 2px;color:#b0c4d8;font-size:14.5px;min-height:22px}
+#roomCode{font-weight:800;letter-spacing:3px;color:#b0f080;font-size:19px}
+.controls{display:flex;justify-content:center;gap:11px;margin-top:12px}
+.controls button{min-width:78px;font-size:17px;padding:13px 15px}
+#fartBtn{background:#c4f05e;font-size:19px;min-width:108px}
+.hidden{display:none!important}
+.pill{display:inline-block;padding:4px 10px;border-radius:28px;background:#1e3148;color:#c0d4e8;font-size:12px;font-weight:600}
+.hint{text-align:center;margin-top:9px;font-size:12.5px;color:#738aa0;line-height:1.4}
 </style>
 </head>
 <body>
 <main>
   <div class="panel">
     <h1>💨 Fart Together Online</h1>
-    <div class="muted">Два игрока · один плот · одна общая река. Создай комнату и отправь код подруге.</div>
+    <div class="muted">Два игрока · один плот · длинная река. Создай комнату и отправь код подруге.</div>
   </div>
 
   <section class="panel" id="lobby">
-    <div class="row" style="margin-bottom:14px">
+    <div class="row" style="margin-bottom:12px">
       <button id="createBtn">Создать комнату</button>
       <input id="joinCode" maxlength="6" placeholder="Код комнаты" autocomplete="off">
       <button class="secondary" id="joinBtn">Войти</button>
     </div>
     <div class="muted" id="connection">Подключаемся к Firebase…</div>
-    <div id="invite" class="hidden" style="margin-top:12px">
+    <div id="invite" class="hidden" style="margin-top:11px">
       Код для подруги: <span id="roomCode"></span>
-      <button class="secondary" id="copyBtn" style="margin-left:8px;padding:8px 12px;font-size:13px">Копировать</button>
+      <button class="secondary" id="copyBtn" style="margin-left:7px;padding:7px 11px;font-size:13px">Копировать</button>
     </div>
   </section>
 
   <section class="panel hidden" id="play">
-    <div class="row" style="justify-content:space-between;margin-bottom:4px">
+    <div class="row" style="justify-content:space-between;margin-bottom:3px">
       <span id="roomLabel" class="pill"></span>
       <span id="players" class="pill">Игроки: 1/2</span>
-      <button class="secondary" id="leaveBtn" style="padding:8px 14px;font-size:13px">Выйти</button>
+      <button class="secondary" id="leaveBtn" style="padding:7px 12px;font-size:13px">Выйти</button>
     </div>
     <div id="status">Ждём второго игрока…</div>
-    <div id="gameWrap">
-      <canvas id="game" width="900" height="560"></canvas>
-    </div>
+    <div id="gameWrap"><canvas id="game" width="900" height="580"></canvas></div>
     <div class="controls">
       <button class="secondary" id="leftBtn">◀</button>
       <button id="fartBtn">💨 ПУК!</button>
@@ -116,9 +66,8 @@
       <button class="secondary hidden" id="restartBtn">↻ Играть снова</button>
     </div>
     <div class="hint">
-      Управление: <b>A / D</b> (хост) или <b>← / →</b> (гость) — повернуть своего персонажа на 360°.<br>
-      <b>Пробел</b> или кнопка <b>💨 ПУК!</b> — толчок плота в сторону взгляда.<br>
-      Один пук даёт заметный импульс и короткое скольжение. Без пука плот постепенно останавливается.
+      <b>A / D</b> (хост) или <b>← / →</b> (гость) — повернуть персонажа.<br>
+      <b>Пробел</b> или <b>💨 ПУК!</b> — толчок. Река сама несёт вперёд, пуки дают скорость и поворот.
     </div>
   </section>
 </main>
@@ -143,896 +92,596 @@ const auth = getAuth(app);
 const db = getDatabase(app);
 const $ = id => document.getElementById(id);
 
-let uid = null;
-let room = null;
-let role = null;
-let roomRef = null;
-let unsub = null;
-let state = null;
+let uid = null, room = null, role = null, roomRef = null, unsub = null, state = null;
+let input = { left:false, right:false, fart:0 };
+let remote = { left:false, right:false, fart:0 };
+let loop = null, lastTick = 0, lastPublish = 0;
+let lastFart = { host:0, guest:0 }, lastPulse = { host:0, guest:0 };
 
-let input = { left: false, right: false, fart: 0 };
-let remote = { left: false, right: false, fart: 0 };
+const canvas = $("game"), ctx = canvas.getContext("2d");
+const say = t => $("status").textContent = t;
 
-let loop = null;
-let lastTick = 0;
-let lastPublish = 0;
-let lastFart = { host: 0, guest: 0 };
-let lastPulse = { host: 0, guest: 0 };
+function code(){ return Math.random().toString(36).slice(2,8).toUpperCase(); }
 
-const canvas = $("game");
-const ctx = canvas.getContext("2d");
-const say = t => { $("status").textContent = t; };
-
-function code() {
-  return Math.random().toString(36).slice(2, 8).toUpperCase();
+function makeObstacles(){
+  const kinds = ["rock","log","whirlpool","windmill","spikeLog","mine","geyser","bumper","hammer","saw","current","hoop","croc"];
+  const list = [];
+  for(let i=0;i<28;i++){
+    list.push({
+      id:i,
+      kind: kinds[i % kinds.length],
+      x: 90 + Math.random()*720,
+      y: -180 - i*145 - Math.random()*40,
+      r: 17 + Math.random()*15,
+      phase: Math.random()*Math.PI*2,
+      dir: Math.random()>0.5 ? 1 : -1,
+      hit: false
+    });
+  }
+  return list;
 }
 
-function makeObstacles() {
-  const kinds = ["rock", "log", "whirlpool", "windmill", "spikeLog", "mine", "geyser", "bumper", "hammer", "saw", "current", "hoop"];
-  return Array.from({ length: 14 }, (_, i) => ({
-    id: i,
-    kind: kinds[i % kinds.length],
-    x: 120 + Math.random() * 660,
-    y: -60 + i * 85,
-    r: 18 + Math.random() * 14,
-    phase: Math.random() * Math.PI * 2,
-    dir: Math.random() > 0.5 ? 1 : -1,
-    hit: false
-  }));
-}
-
-function initial() {
+function initial(){
   return {
-    x: 450,
-    y: 380,
-    vx: 0,
-    vy: 0,
-    angle: 0,
-    aim: { host: 0, guest: 0 },
-    score: 0,
-    health: 3,
-    over: false,
-    t: 0,
+    x:450, y:420,
+    vx:0, vy:-0.55,          // лёгкий постоянный ток вперёд
+    angle:0,
+    aim:{host:0, guest:0},
+    score:0,
+    health:4,
+    over:false,
+    t:0,
+    distance:0,
     obstacles: makeObstacles(),
-    particles: []
+    particles:[]
   };
 }
 
-function cleanInput() {
-  input = { left: false, right: false, fart: 0 };
-}
+function cleanInput(){ input = {left:false,right:false,fart:0}; }
+function setConnection(s){ $("connection").textContent = s; }
 
-function setConnection(s) {
-  $("connection").textContent = s;
-}
-
-// --- Auth ---
-try {
+try{
   const cred = await signInAnonymously(auth);
   uid = cred.user.uid;
   setConnection("Подключено к Firebase ✓ Можно создавать комнату.");
-} catch (e) {
-  setConnection("Не удалось подключиться: " + e.message + " Проверь Anonymous Authentication в Firebase.");
+}catch(e){
+  setConnection("Не удалось подключиться: " + e.message);
 }
 
-// --- Room management ---
-async function createRoom() {
-  if (!uid) return alert("Firebase ещё не подключился.");
+async function createRoom(){
+  if(!uid) return alert("Firebase ещё не подключился.");
   const c = code();
-  room = c;
-  role = "host";
-  roomRef = ref(db, "rooms/" + c);
-  try {
-    await set(roomRef, {
-      host: uid,
-      guest: null,
-      state: initial(),
-      inputs: { host: {}, guest: {} },
-      created: Date.now()
-    });
+  room = c; role = "host";
+  roomRef = ref(db,"rooms/"+c);
+  try{
+    await set(roomRef,{ host:uid, guest:null, state:initial(), inputs:{host:{},guest:{}}, created:Date.now() });
     enterGame();
-  } catch (e) {
-    room = null;
-    alert("Не удалось создать комнату: " + e.message);
-  }
+  }catch(e){ room=null; alert("Не удалось создать комнату: "+e.message); }
 }
 
-async function joinRoom() {
-  if (!uid) return alert("Firebase ещё не подключился.");
+async function joinRoom(){
+  if(!uid) return alert("Firebase ещё не подключился.");
   const c = $("joinCode").value.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6}$/.test(c)) return alert("Введи шестизначный код комнаты.");
-  const rr = ref(db, "rooms/" + c);
-  try {
+  if(!/^[A-Z0-9]{6}$/.test(c)) return alert("Введи шестизначный код.");
+  const rr = ref(db,"rooms/"+c);
+  try{
     const snap = await get(rr);
-    if (!snap.exists()) return alert("Комната не найдена. Проверь код.");
+    if(!snap.exists()) return alert("Комната не найдена.");
     const data = snap.val();
-    if (data.host === uid) return alert("Ты уже создатель этой комнаты.");
-    if (data.guest && data.guest !== uid) return alert("В комнате уже два игрока.");
-
-    const tx = await runTransaction(ref(db, "rooms/" + c + "/guest"), v =>
-      (v === null || v === uid) ? uid : undefined
-    );
-    if (!tx.committed) return alert("В комнате уже два игрока.");
-
-    room = c;
-    role = "guest";
-    roomRef = rr;
+    if(data.host===uid) return alert("Ты уже создатель этой комнаты.");
+    if(data.guest && data.guest!==uid) return alert("В комнате уже два игрока.");
+    const tx = await runTransaction(ref(db,"rooms/"+c+"/guest"), v => (v===null||v===uid)?uid:undefined);
+    if(!tx.committed) return alert("В комнате уже два игрока.");
+    room=c; role="guest"; roomRef=rr;
     enterGame();
-  } catch (e) {
-    alert("Не удалось войти: " + e.message);
-  }
+  }catch(e){ alert("Не удалось войти: "+e.message); }
 }
 
-function enterGame() {
+function enterGame(){
   $("lobby").classList.add("hidden");
   $("play").classList.remove("hidden");
-  $("roomLabel").textContent = "КОМНАТА " + room + " · " + (role === "host" ? "ТЫ — ХОСТ" : "ТЫ — ГОСТЬ");
-  $("invite").classList.toggle("hidden", role !== "host");
+  $("roomLabel").textContent = "КОМНАТА "+room+" · "+(role==="host"?"ТЫ — ХОСТ":"ТЫ — ГОСТЬ");
+  $("invite").classList.toggle("hidden", role!=="host");
   $("roomCode").textContent = room;
 
-  if (unsub) unsub();
-  unsub = onValue(roomRef, s => {
-    if (!s.exists()) {
-      say("Комната закрыта.");
-      return;
-    }
+  if(unsub) unsub();
+  unsub = onValue(roomRef, s=>{
+    if(!s.exists()){ say("Комната закрыта."); return; }
     const d = s.val();
-
-    // Host is authoritative for state; guest receives it
-    if (role === "guest") {
-      state = d.state || initial();
-    } else if (!state) {
-      state = d.state || initial();
-    }
-
-    remote = (role === "host" ? d.inputs?.guest : d.inputs?.host) || {};
-    $("players").textContent = "Игроки: " + (d.guest ? 2 : 1) + "/2";
+    if(role==="guest") state = d.state || initial();
+    else if(!state) state = d.state || initial();
+    remote = (role==="host" ? d.inputs?.guest : d.inputs?.host) || {};
+    $("players").textContent = "Игроки: "+(d.guest?2:1)+"/2";
     $("restartBtn").classList.toggle("hidden", !state.over);
-
-    if (d.guest) {
-      say(state.over
-        ? "Раунд завершён. Можно начать заново."
-        : "Вы вдвоём! Короткие пуки двигают плот, а разные стороны разворачивают его.");
+    if(d.guest){
+      say(state.over ? "Раунд завершён. Можно начать заново." : "Вы вдвоём! Пукайте вместе и держите курс.");
     } else {
-      say("Отправь подруге код комнаты: " + room + ".");
+      say("Отправь подруге код: "+room);
     }
     draw();
   });
 
-  if (role === "host") {
-    lastFart = { host: 0, guest: 0 };
-    lastPulse = { host: 0, guest: 0 };
-  }
+  if(role==="host"){ lastFart={host:0,guest:0}; lastPulse={host:0,guest:0}; }
   startLoop();
 }
 
-function startLoop() {
-  if (loop) clearInterval(loop);
+function startLoop(){
+  if(loop) clearInterval(loop);
   lastTick = performance.now();
-  loop = setInterval(tick, 50); // 20 FPS logic
+  loop = setInterval(tick, 50);
 }
+function stopLoop(){ if(loop) clearInterval(loop); loop=null; }
 
-function stopLoop() {
-  if (loop) clearInterval(loop);
-  loop = null;
-}
-
-// --- Physics & burst ---
-function burst(side, now) {
+function burst(side){
   const a = (state.aim && state.aim[side]) || 0;
-  const power = 1.15;
+  const power = 1.45;
 
-  state.vx = Math.max(-3.4, Math.min(3.4, state.vx + Math.sin(a) * power));
-  state.vy = Math.max(-3.4, Math.min(3.4, state.vy - Math.cos(a) * power));
-  state.speed = Math.hypot(state.vx, state.vy);
+  state.vx = Math.max(-4.2, Math.min(4.2, state.vx + Math.sin(a)*power));
+  state.vy = Math.max(-5.0, Math.min(1.2, state.vy - Math.cos(a)*power));
 
-  const px = state.x + (side === "host" ? -28 : 28);
-  const py = state.y + 10;
+  const px = state.x + (side==="host" ? -30 : 30);
+  const py = state.y + 12;
 
-  // Gas cloud
-  for (let i = 0; i < 38; i++) {
-    const spread = (Math.random() - 0.5) * 2.6;
+  for(let i=0;i<42;i++){
+    const spread = (Math.random()-0.5)*2.8;
     state.particles.push({
-      x: px - Math.sin(a) * 18 + (Math.random() - 0.5) * 14,
-      y: py + Math.cos(a) * 18 + (Math.random() - 0.5) * 14,
-      vx: -Math.sin(a) * (1.1 + Math.random() * 2.4) + spread,
-      vy: Math.cos(a) * (1.1 + Math.random() * 2.4) + spread * 0.7,
-      life: 0.75 + Math.random() * 0.5,
-      size: 6 + Math.random() * 13,
+      x: px - Math.sin(a)*20 + (Math.random()-0.5)*16,
+      y: py + Math.cos(a)*20 + (Math.random()-0.5)*14,
+      vx: -Math.sin(a)*(1.3+Math.random()*2.6) + spread,
+      vy:  Math.cos(a)*(1.3+Math.random()*2.6) + spread*0.6,
+      life: 0.7 + Math.random()*0.55,
+      size: 6 + Math.random()*14,
       kind: "gas"
     });
   }
-  // Bright puff
-  state.particles.push({
-    x: px, y: py,
-    vx: 0, vy: 0,
-    life: 0.38,
-    size: 26,
-    kind: "puff"
-  });
+  state.particles.push({ x:px, y:py, vx:0, vy:0, life:0.4, size:28, kind:"puff" });
 }
 
-function tick() {
-  if (!room || !state) return;
+function tick(){
+  if(!room || !state) return;
 
-  if (role === "host" && !state.over) {
+  if(role==="host" && !state.over){
     const now = performance.now();
-    const dt = Math.min(0.055, (now - lastTick) / 1000);
+    const dt = Math.min(0.055, (now-lastTick)/1000);
     lastTick = now;
 
-    const ih = input;
-    const ig = remote || {};
+    const ih = input, ig = remote || {};
+    state.aim = state.aim || {host:0, guest:0};
 
-    state.aim = state.aim || { host: 0, guest: 0 };
-
-    for (const [side, inp] of [["host", ih], ["guest", ig]]) {
-      const turn = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-      state.aim[side] = (state.aim[side] || 0) + turn * dt * 3.1;
+    for(const [side, inp] of [["host",ih],["guest",ig]]){
+      const turn = (inp.right?1:0) - (inp.left?1:0);
+      state.aim[side] = (state.aim[side]||0) + turn * dt * 3.4;
 
       const down = !!inp.fart;
-      if (down && (!lastFart[side] || now - lastPulse[side] > 580)) {
-        burst(side, now);
+      if(down && (!lastFart[side] || now - lastPulse[side] > 520)){
+        burst(side);
         lastPulse[side] = now;
       }
       lastFart[side] = down ? 1 : 0;
     }
 
-    // Combined heading of the raft
-    const aimH = state.aim.host || 0;
-    const aimG = state.aim.guest || 0;
-    const sx = Math.sin(aimH) + Math.sin(aimG);
-    const cy = Math.cos(aimH) + Math.cos(aimG);
-    if (Math.hypot(sx, cy) > 0.08) {
-      state.angle = Math.atan2(sx, cy);
-    }
+    // Combined raft heading
+    const aimH = state.aim.host||0, aimG = state.aim.guest||0;
+    const sx = Math.sin(aimH)+Math.sin(aimG);
+    const cy = Math.cos(aimH)+Math.cos(aimG);
+    if(Math.hypot(sx,cy) > 0.07) state.angle = Math.atan2(sx,cy);
 
-    // Drag
-    const drag = Math.pow(0.955, dt * 20);
+    // Very weak drag + constant mild current forward
+    const drag = Math.pow(0.975, dt*20);
     state.vx *= drag;
     state.vy *= drag;
-    if (Math.hypot(state.vx, state.vy) < 0.03) {
-      state.vx = 0;
-      state.vy = 0;
-    }
+    state.vy -= 0.22 * dt;          // constant river current (forward = negative Y)
+    if(Math.abs(state.vx) < 0.02) state.vx = 0;
+    if(state.vy > -0.15 && state.vy < 0) state.vy = -0.15; // never fully stop going forward
+
     state.speed = Math.hypot(state.vx, state.vy);
 
     // Move
-    state.x += state.vx * dt * 78;
-    state.y += state.vy * dt * 78;
+    state.x += state.vx * dt * 85;
+    state.y += state.vy * dt * 85;
 
-    // Soft walls
-    if (state.x < 108 || state.x > 792) {
-      state.x = Math.max(108, Math.min(792, state.x));
-      state.vx *= -0.38;
+    // Soft wide walls
+    if(state.x < 70 || state.x > 830){
+      state.x = Math.max(70, Math.min(830, state.x));
+      state.vx *= -0.35;
     }
-    if (state.y < 150 || state.y > 470) {
-      state.y = Math.max(150, Math.min(470, state.y));
-      state.vy *= -0.38;
-    }
+
+    // Distance & score
+    const forward = Math.max(0, -state.vy);
+    state.distance += forward * dt * 90;
+    state.score = Math.floor(state.distance);
 
     state.t += dt;
 
-    if (state.speed > 0.01) {
-      state.score += state.speed * dt * 1.85;
+    // Move obstacles relative to raft movement (scrolling world)
+    for(const o of state.obstacles||[]){
+      o.x -= state.vx * dt * 85;
+      o.y -= state.vy * dt * 85;
+      o.phase += dt * (o.kind==="windmill"?2.5 : o.kind==="whirlpool"?1.4 : 1.0);
 
-      // Move obstacles opposite to thrust
-      for (const o of state.obstacles || []) {
-        o.x -= state.vx * dt * 95;
-        o.y -= state.vy * dt * 95;
-        o.phase += dt * (o.kind === "windmill" ? 2.6 : o.kind === "whirlpool" ? 1.5 : 1.05);
-
-        if (["windmill", "geyser", "saw", "hammer"].includes(o.kind)) {
-          o.x += Math.sin(o.phase) * dt * 16;
-        }
-
-        // Respawn when out of view
-        if (o.x < 50 || o.x > 850 || o.y < -120 || o.y > 680) {
-          if (Math.abs(state.vy) >= Math.abs(state.vx)) {
-            o.x = 120 + Math.random() * 660;
-            o.y = state.vy < 0 ? -80 : 640;
-          } else {
-            o.x = state.vx > 0 ? 50 : 850;
-            o.y = 80 + Math.random() * 400;
-          }
-          o.hit = false;
-          o.phase = Math.random() * 6.28;
-        }
+      if(["windmill","geyser","saw","hammer","croc"].includes(o.kind)){
+        o.x += Math.sin(o.phase) * dt * 22;
       }
 
-      // Interactions
-      for (const o of state.obstacles || []) {
-        const dx = o.x - state.x;
-        const dy = o.y - state.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (o.kind === "whirlpool" && dist < 150) {
-          const pull = (1 - dist / 150) * 0.5;
-          state.vx += Math.sign(dx) * pull * dt * 1.7;
-          state.vy += Math.sign(dy) * pull * dt * 1.7;
-        }
-        if (o.kind === "current" && dist < 130) {
-          state.vx += o.dir * (1 - dist / 130) * dt * 1.45;
-        }
-        if (o.kind === "geyser" && dist < 70 && !o.hit) {
-          state.vx += (Math.random() - 0.5) * 0.9;
-          state.vy += (Math.random() - 0.5) * 0.9;
-          o.hit = true;
-        }
-        if (dist < 48 && !o.hit && ["rock", "log", "spikeLog", "mine", "windmill", "hammer", "saw", "hoop", "bumper"].includes(o.kind)) {
-          o.hit = true;
-          state.health--;
-          const nx = dx / (dist || 1);
-          const ny = dy / (dist || 1);
-          state.vx -= nx * 0.95;
-          state.vy -= ny * 0.95;
-
-          for (let k = 0; k < 20; k++) {
-            state.particles.push({
-              x: state.x, y: state.y,
-              vx: (Math.random() - 0.5) * 5.5,
-              vy: (Math.random() - 0.5) * 5.5,
-              life: 0.55 + Math.random() * 0.25,
-              size: 3 + Math.random() * 6,
-              kind: "splash"
-            });
-          }
-          if (state.health <= 0) state.over = true;
-        }
+      // Respawn ahead when far behind
+      if(o.y > 720){
+        o.y = -160 - Math.random()*200;
+        o.x = 80 + Math.random()*740;
+        o.hit = false;
+        o.phase = Math.random()*6.28;
+        o.kind = ["rock","log","whirlpool","windmill","spikeLog","mine","geyser","bumper","hammer","saw","current","hoop","croc"][Math.floor(Math.random()*13)];
       }
-
-      if (state.score > 2400) state.over = true;
     }
 
-    // Particles update
-    state.particles = (state.particles || []).filter(p => p.life > 0);
-    for (const p of state.particles) {
-      p.x += p.vx;
-      p.y += p.vy;
+    // Collisions & forces
+    for(const o of state.obstacles||[]){
+      const dx = o.x - state.x, dy = o.y - state.y;
+      const dist = Math.hypot(dx,dy);
+
+      if(o.kind==="whirlpool" && dist < 155){
+        const pull = (1 - dist/155) * 0.55;
+        state.vx += Math.sign(dx) * pull * dt * 1.9;
+        state.vy += Math.sign(dy) * pull * dt * 1.9;
+      }
+      if(o.kind==="current" && dist < 140){
+        state.vx += o.dir * (1-dist/140) * dt * 1.8;
+      }
+      if(o.kind==="geyser" && dist < 75 && !o.hit){
+        state.vx += (Math.random()-0.5)*1.1;
+        state.vy += (Math.random()-0.5)*1.1;
+        o.hit = true;
+      }
+      if(dist < 52 && !o.hit && ["rock","log","spikeLog","mine","windmill","hammer","saw","hoop","bumper","croc"].includes(o.kind)){
+        o.hit = true;
+        state.health--;
+        const nx = dx/(dist||1), ny = dy/(dist||1);
+        state.vx -= nx * 1.05;
+        state.vy -= ny * 1.05;
+        for(let k=0;k<22;k++){
+          state.particles.push({
+            x:state.x, y:state.y,
+            vx:(Math.random()-0.5)*6,
+            vy:(Math.random()-0.5)*6,
+            life:0.5+Math.random()*0.3,
+            size:3+Math.random()*7,
+            kind:"splash"
+          });
+        }
+        if(state.health <= 0) state.over = true;
+      }
+    }
+
+    // Finish line (much longer)
+    if(state.distance > 9200) state.over = true;
+
+    // Particles
+    state.particles = (state.particles||[]).filter(p => p.life > 0);
+    for(const p of state.particles){
+      p.x += p.vx; p.y += p.vy;
       p.life -= dt;
-      p.vx *= 0.982;
-      p.vy *= 0.982;
+      p.vx *= 0.98; p.vy *= 0.98;
     }
 
-    // Publish state ~10 times per second
-    if (now - lastPublish > 95) {
+    if(now - lastPublish > 90){
       lastPublish = now;
-      update(roomRef, { state }).catch(e => say("Ошибка синхронизации: " + e.message));
+      update(roomRef, { state }).catch(e => say("Ошибка синхронизации: "+e.message));
     }
   }
 
   draw();
 }
 
-// --- Drawing helpers ---
-function roundedRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
+function roundedRect(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
 
-function drawObstacle(o, tm) {
+function drawObstacle(o, tm){
   ctx.save();
   ctx.translate(o.x, o.y);
-  const rot = o.phase * 0.32 + tm * (
-    o.kind === "windmill" ? 2.0 :
-    o.kind === "saw" ? 1.7 :
-    o.kind === "hammer" ? 1.15 :
-    o.kind === "hoop" ? 0.55 : 0
-  );
+  const rot = o.phase*0.3 + tm*(o.kind==="windmill"?1.9:o.kind==="saw"?1.6:o.kind==="hammer"?1.1:o.kind==="croc"?0.4:0);
   ctx.rotate(rot);
 
-  if (o.kind === "rock") {
-    ctx.fillStyle = "#4e5f68";
-    ctx.strokeStyle = "#a8b8bc";
-    ctx.lineWidth = 4;
+  if(o.kind==="rock"){
+    ctx.fillStyle="#4a5c66"; ctx.strokeStyle="#a0b0b6"; ctx.lineWidth=3.5;
     ctx.beginPath();
-    ctx.moveTo(-o.r, -6);
-    ctx.lineTo(-o.r * 0.5, -o.r);
-    ctx.lineTo(o.r * 0.55, -o.r * 0.85);
-    ctx.lineTo(o.r, 2);
-    ctx.lineTo(o.r * 0.4, o.r * 0.75);
-    ctx.lineTo(-o.r * 0.6, o.r * 0.65);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#7d8c90";
-    ctx.beginPath();
-    ctx.ellipse(-5, -6, 7, 4, -0.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-o.r,-5); ctx.lineTo(-o.r*0.5,-o.r); ctx.lineTo(o.r*0.55,-o.r*0.8);
+    ctx.lineTo(o.r,3); ctx.lineTo(o.r*0.4,o.r*0.7); ctx.lineTo(-o.r*0.55,o.r*0.6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  else if (o.kind === "log" || o.kind === "spikeLog") {
-    ctx.fillStyle = "#7a4a28";
-    ctx.strokeStyle = "#d2a06a";
-    ctx.lineWidth = 4;
-    roundedRect(-o.r * 1.55, -11, o.r * 3.1, 22, 9);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = "#472816";
-    ctx.lineWidth = 2;
-    for (let x = -o.r; x < o.r * 1.4; x += 11) {
-      ctx.beginPath();
-      ctx.moveTo(x, -8);
-      ctx.lineTo(x, 8);
-      ctx.stroke();
-    }
-    if (o.kind === "spikeLog") {
-      ctx.fillStyle = "#d4e0e0";
-      for (let x = -o.r * 1.3; x < o.r * 1.4; x += 14) {
-        ctx.beginPath();
-        ctx.moveTo(x, -9);
-        ctx.lineTo(x - 4.5, -22);
-        ctx.lineTo(x + 4.5, -22);
-        ctx.closePath();
-        ctx.fill();
+  else if(o.kind==="log"||o.kind==="spikeLog"){
+    ctx.fillStyle="#734828"; ctx.strokeStyle="#c8965e"; ctx.lineWidth=3.5;
+    roundedRect(-o.r*1.5,-10,o.r*3,20,8); ctx.fill(); ctx.stroke();
+    if(o.kind==="spikeLog"){
+      ctx.fillStyle="#d0dce0";
+      for(let x=-o.r*1.25;x<o.r*1.35;x+=13){
+        ctx.beginPath(); ctx.moveTo(x,-8); ctx.lineTo(x-4,-20); ctx.lineTo(x+4,-20); ctx.closePath(); ctx.fill();
       }
     }
   }
-  else if (o.kind === "whirlpool") {
-    ctx.rotate(-o.phase - tm * 0.75);
-    for (let n = 0; n < 4; n++) {
-      ctx.strokeStyle = `rgba(180,240,245,${0.75 - n * 0.13})`;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, o.r + n * 8.5, n * 0.75, o.phase + n * 1.7);
-      ctx.stroke();
+  else if(o.kind==="whirlpool"){
+    ctx.rotate(-o.phase - tm*0.7);
+    for(let n=0;n<4;n++){
+      ctx.strokeStyle=`rgba(170,235,245,${0.7-n*0.12})`;
+      ctx.lineWidth=4.5;
+      ctx.beginPath(); ctx.arc(0,0,o.r+n*8,n*0.7,o.phase+n*1.6); ctx.stroke();
     }
-    ctx.fillStyle = "#0f4260";
-    ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, 7);
-    ctx.fill();
+    ctx.fillStyle="#0d3a55"; ctx.beginPath(); ctx.arc(0,0,6.5,0,7); ctx.fill();
   }
-  else if (o.kind === "windmill") {
-    ctx.fillStyle = "#e0bc55";
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = "#f0e4bc";
-    for (let n = 0; n < 4; n++) {
-      ctx.rotate(Math.PI / 2);
-      roundedRect(-4.5, -o.r * 1.65, 9, o.r * 1.65, 4);
-      ctx.fill();
+  else if(o.kind==="windmill"){
+    ctx.fillStyle="#dcb84a"; ctx.beginPath(); ctx.arc(0,0,7.5,0,7); ctx.fill();
+    ctx.fillStyle="#ebe0b0";
+    for(let n=0;n<4;n++){ ctx.rotate(Math.PI/2); roundedRect(-4,-o.r*1.55,8,o.r*1.55,3.5); ctx.fill(); }
+  }
+  else if(o.kind==="mine"){
+    ctx.fillStyle="#c83c3c"; ctx.strokeStyle="#ffc890"; ctx.lineWidth=2.8;
+    ctx.beginPath(); ctx.arc(0,0,o.r*0.7,0,7); ctx.fill(); ctx.stroke();
+    for(let n=0;n<8;n++){ ctx.rotate(Math.PI/4); ctx.fillStyle="#5a6268"; ctx.fillRect(-2.2,-o.r*1.15,4.4,10); }
+  }
+  else if(o.kind==="geyser"){
+    ctx.fillStyle="rgba(140,230,255,0.3)";
+    ctx.beginPath(); ctx.ellipse(0,0,o.r*1.3,o.r*0.7,0,0,7); ctx.fill();
+    ctx.strokeStyle="#a8f0ff"; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(0,10); ctx.quadraticCurveTo(-13,-o.r,3,-o.r*1.5); ctx.quadraticCurveTo(18,-o.r,0,10); ctx.stroke();
+  }
+  else if(o.kind==="hammer"){
+    ctx.strokeStyle="#65432c"; ctx.lineWidth=6.5;
+    ctx.beginPath(); ctx.moveTo(0,-o.r*1.75); ctx.lineTo(0,0); ctx.stroke();
+    ctx.fillStyle="#55646c"; ctx.strokeStyle="#c0d0ce"; ctx.lineWidth=3;
+    roundedRect(-o.r*1.05,-8,o.r*2.1,20,5); ctx.fill(); ctx.stroke();
+  }
+  else if(o.kind==="saw"){
+    ctx.fillStyle="#9aabbo"; ctx.strokeStyle="#e0ebe8"; ctx.lineWidth=2.2;
+    for(let n=0;n<12;n++){
+      ctx.rotate(Math.PI/6);
+      ctx.beginPath(); ctx.moveTo(-4,-o.r*0.55); ctx.lineTo(0,-o.r*1.15); ctx.lineTo(4,-o.r*0.55); ctx.closePath(); ctx.fill();
     }
-    ctx.strokeStyle = "#7a5830";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, o.r * 1.65, 0, 7);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(0,0,o.r*0.55,0,7); ctx.fill();
   }
-  else if (o.kind === "mine") {
-    ctx.fillStyle = "#d04545";
-    ctx.strokeStyle = "#ffcea0";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, o.r * 0.72, 0, 7);
-    ctx.fill();
-    ctx.stroke();
-    for (let n = 0; n < 8; n++) {
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = "#636b70";
-      ctx.fillRect(-2.5, -o.r * 1.2, 5, 11);
+  else if(o.kind==="current"){
+    ctx.rotate(Math.sin(tm+o.phase)*0.14);
+    ctx.strokeStyle="rgba(175,240,255,0.85)"; ctx.lineWidth=4;
+    for(let n=0;n<3;n++){
+      ctx.beginPath(); ctx.moveTo(-o.r*1.3,n*11-11); ctx.quadraticCurveTo(0,n*11-24,o.r*1.3,n*11-11); ctx.stroke();
     }
-    ctx.fillStyle = "#fff0c0";
-    ctx.beginPath();
-    ctx.arc(-4, -4, 3.5, 0, 7);
-    ctx.fill();
   }
-  else if (o.kind === "geyser") {
-    ctx.fillStyle = "rgba(150,235,255,0.32)";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, o.r * 1.35, o.r * 0.75, 0, 0, 7);
-    ctx.fill();
-    ctx.strokeStyle = "#b8f4ff";
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(0, 11);
-    ctx.quadraticCurveTo(-14, -o.r, 3, -o.r * 1.6);
-    ctx.quadraticCurveTo(20, -o.r, 0, 11);
-    ctx.stroke();
+  else if(o.kind==="hoop"){
+    ctx.strokeStyle="#e8c040"; ctx.lineWidth=6.5;
+    ctx.beginPath(); ctx.ellipse(0,0,o.r*1.55,o.r*0.7,Math.sin(tm+o.phase)*0.25,0,7); ctx.stroke();
   }
-  else if (o.kind === "hammer") {
-    ctx.strokeStyle = "#6e4a32";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(0, -o.r * 1.85);
-    ctx.lineTo(0, 0);
-    ctx.stroke();
-    ctx.fillStyle = "#5e6b72";
-    ctx.strokeStyle = "#c8d6d4";
-    ctx.lineWidth = 3.5;
-    roundedRect(-o.r * 1.1, -9, o.r * 2.2, 22, 6);
-    ctx.fill();
-    ctx.stroke();
+  else if(o.kind==="bumper"){
+    ctx.fillStyle="#d86038"; ctx.strokeStyle="#ffd090"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(0,0,o.r,0,7); ctx.fill(); ctx.stroke();
   }
-  else if (o.kind === "saw") {
-    ctx.fillStyle = "#a4b2b8";
-    ctx.strokeStyle = "#e8f0ee";
-    ctx.lineWidth = 2.5;
-    for (let n = 0; n < 12; n++) {
-      ctx.rotate(Math.PI / 6);
-      ctx.beginPath();
-      ctx.moveTo(-4.5, -o.r * 0.6);
-      ctx.lineTo(0, -o.r * 1.2);
-      ctx.lineTo(4.5, -o.r * 0.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, o.r * 0.6, 0, 7);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#2f404c";
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.5, 0, 7);
-    ctx.fill();
-  }
-  else if (o.kind === "current") {
-    ctx.rotate(Math.sin(tm + o.phase) * 0.16);
-    ctx.strokeStyle = "rgba(185,245,255,0.88)";
-    ctx.lineWidth = 4.5;
-    for (let n = 0; n < 3; n++) {
-      ctx.beginPath();
-      ctx.moveTo(-o.r * 1.35, n * 12 - 12);
-      ctx.quadraticCurveTo(0, n * 12 - 26, o.r * 1.35, n * 12 - 12);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#dff";
-    ctx.font = "bold 15px system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(o.dir > 0 ? "➜" : "⬅", 0, 4);
-    ctx.textAlign = "left";
-  }
-  else if (o.kind === "hoop") {
-    ctx.strokeStyle = "#f0c85a";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, o.r * 1.65, o.r * 0.75, Math.sin(tm + o.phase) * 0.28, 0, 7);
-    ctx.stroke();
-    ctx.strokeStyle = "#fff0b0";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, o.r * 1.65, o.r * 0.75, Math.sin(tm + o.phase) * 0.28, 0, 7);
-    ctx.stroke();
-  }
-  else if (o.kind === "bumper") {
-    ctx.fillStyle = "#e07040";
-    ctx.strokeStyle = "#ffdca0";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, o.r, 0, 7);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#fff0c0";
-    ctx.beginPath();
-    ctx.arc(-4, -5, 4.5, 0, 7);
-    ctx.fill();
+  else if(o.kind==="croc"){
+    ctx.fillStyle="#3a7a42";
+    ctx.beginPath(); ctx.ellipse(0,0,o.r*1.6,o.r*0.7,0,0,7); ctx.fill();
+    ctx.fillStyle="#2a5a32";
+    ctx.beginPath(); ctx.moveTo(o.r*1.4,-4); ctx.lineTo(o.r*2.1,0); ctx.lineTo(o.r*1.4,4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#1a2a1c";
+    ctx.beginPath(); ctx.arc(o.r*0.6,-3,2.5,0,7); ctx.fill();
   }
 
   ctx.restore();
 }
 
-function draw() {
-  if (!state) return;
-  const w = 900, h = 560;
-  const tm = state.t || 0;
-  ctx.clearRect(0, 0, w, h);
+function draw(){
+  if(!state) return;
+  const w=900, h=580, tm=state.t||0;
+  ctx.clearRect(0,0,w,h);
 
   // Water
-  const water = ctx.createLinearGradient(0, 0, w, h);
-  water.addColorStop(0, "#0e4a60");
-  water.addColorStop(0.5, "#1a7a8c");
-  water.addColorStop(1, "#0c3c55");
+  const water = ctx.createLinearGradient(0,0,w,h);
+  water.addColorStop(0,"#0a4860");
+  water.addColorStop(0.5,"#167a90");
+  water.addColorStop(1,"#0a3c58");
   ctx.fillStyle = water;
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(0,0,w,h);
 
-  // Current lanes
-  for (let lane = 0; lane < 7; lane++) {
+  // Current lines
+  for(let lane=0;lane<8;lane++){
     ctx.beginPath();
-    for (let y = -30; y < h + 40; y += 11) {
-      const x = 80 + lane * 120 + Math.sin(y * 0.016 + tm * 1.55 + lane) * 22;
-      ctx.lineTo(x, y);
+    for(let y=-40;y<h+50;y+=10){
+      const x = 70 + lane*110 + Math.sin(y*0.015 + tm*1.4 + lane)*20;
+      ctx.lineTo(x,y);
     }
-    ctx.strokeStyle = lane % 2 ? "rgba(170,235,230,0.11)" : "rgba(80,200,205,0.16)";
-    ctx.lineWidth = lane % 2 ? 2.5 : 6;
+    ctx.strokeStyle = lane%2 ? "rgba(160,230,225,0.1)" : "rgba(70,195,200,0.15)";
+    ctx.lineWidth = lane%2 ? 2.2 : 5.5;
     ctx.stroke();
   }
 
   // Banks
-  ctx.fillStyle = "#3f7a4a";
-  ctx.fillRect(0, 0, 40, h);
-  ctx.fillRect(860, 0, 40, h);
-  ctx.fillStyle = "#a8be70";
-  ctx.fillRect(40, 0, 11, h);
-  ctx.fillRect(849, 0, 11, h);
+  ctx.fillStyle = "#387848";
+  ctx.fillRect(0,0,38,h); ctx.fillRect(862,0,38,h);
+  ctx.fillStyle = "#9ab868";
+  ctx.fillRect(38,0,10,h); ctx.fillRect(852,0,10,h);
 
   // Bushes
-  for (let i = 0; i < 16; i++) {
-    const y = (i * 43 + tm * 55) % 620 - 25;
-    ctx.fillStyle = i % 2 ? "#4a7045" : "#658055";
-    ctx.beginPath();
-    ctx.ellipse(16 + (i % 3) * 6, y, 11, 20, 0.25, 0, 7);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(884 - (i % 3) * 6, y + 14, 11, 20, -0.25, 0, 7);
-    ctx.fill();
-  }
-
-  // Small current streaks
-  for (let i = 0; i < 42; i++) {
-    const x = (i * 79 + Math.sin(i * 2.7) * 22) % 840 + 30;
-    const y = (i * 91 + tm * 95) % 580 - 20;
-    ctx.strokeStyle = "rgba(210,250,255,0.24)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + 7, y + 8, x - 2, y + 17);
-    ctx.stroke();
+  for(let i=0;i<14;i++){
+    const y = (i*48 + tm*48)%640 - 30;
+    ctx.fillStyle = i%2 ? "#456e42" : "#5e7c50";
+    ctx.beginPath(); ctx.ellipse(15+(i%3)*5, y, 10, 18, 0.2,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(885-(i%3)*5, y+12, 10, 18, -0.2,0,7); ctx.fill();
   }
 
   // Obstacles
-  for (const o of state.obstacles || []) drawObstacle(o, tm);
+  for(const o of state.obstacles||[]) drawObstacle(o, tm);
 
-  // Checkpoint
-  const gateY = 65 + Math.sin(tm * 0.65) * 7;
-  ctx.fillStyle = "#e8c45a";
-  ctx.fillRect(70, gateY, 760, 6);
-  ctx.fillRect(70, gateY, 8, 50);
-  ctx.fillRect(822, gateY, 8, 50);
-  ctx.fillStyle = "#fff2b8";
-  ctx.font = "bold 15px system-ui";
-  ctx.textAlign = "center";
-  ctx.fillText("RIVER CHECKPOINT", 450, gateY - 9);
-  ctx.textAlign = "left";
-
-  // Raft
-  const rocking = Math.sin(tm * 4.8) * 0.03;
-  ctx.save();
-  ctx.translate(state.x, state.y + Math.sin(tm * 6.2) * 1.8);
-  ctx.rotate((state.angle || 0) + rocking);
-
-  // Shadow
-  ctx.fillStyle = "rgba(3,22,32,0.32)";
-  ctx.beginPath();
-  ctx.ellipse(0, 16, 96, 58, 0, 0, 7);
-  ctx.fill();
-
-  // Wood base
-  ctx.fillStyle = "#9a6236";
-  ctx.strokeStyle = "#4e301a";
-  ctx.lineWidth = 7;
-  roundedRect(-76, -50, 152, 100, 26);
-  ctx.fill();
-  ctx.stroke();
-
-  // Inner deck
-  ctx.fillStyle = "#c9945e";
-  roundedRect(-65, -40, 130, 80, 18);
-  ctx.fill();
-
-  // Planks
-  ctx.strokeStyle = "#7a4a28";
-  ctx.lineWidth = 3.5;
-  for (let x = -46; x <= 46; x += 23) {
-    ctx.beginPath();
-    ctx.moveTo(x, -36);
-    ctx.lineTo(x, 36);
-    ctx.stroke();
+  // Finish marker when close
+  if(state.distance > 8200){
+    const fy = 80;
+    ctx.fillStyle = "#e8c040";
+    ctx.fillRect(60, fy, 780, 8);
+    ctx.font = "bold 22px system-ui";
+    ctx.fillStyle = "#fff2b0";
+    ctx.textAlign = "center";
+    ctx.fillText("🏁 ФИНИШ", 450, fy-12);
+    ctx.textAlign = "left";
   }
 
-  // Characters
+  // Raft
+  const rocking = Math.sin(tm*4.6)*0.028;
+  ctx.save();
+  ctx.translate(state.x, state.y + Math.sin(tm*5.8)*1.6);
+  ctx.rotate((state.angle||0) + rocking);
+
+  // Shadow
+  ctx.fillStyle = "rgba(2,18,28,0.3)";
+  ctx.beginPath(); ctx.ellipse(0,15,94,56,0,0,7); ctx.fill();
+
+  // Wood
+  ctx.fillStyle = "#955c34";
+  ctx.strokeStyle = "#4a2e18";
+  ctx.lineWidth = 6.5;
+  roundedRect(-74,-48,148,96,24); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = "#c48c58";
+  roundedRect(-63,-38,126,76,16); ctx.fill();
+
+  ctx.strokeStyle = "#754828";
+  ctx.lineWidth = 3.2;
+  for(let x=-44;x<=44;x+=22){
+    ctx.beginPath(); ctx.moveTo(x,-34); ctx.lineTo(x,34); ctx.stroke();
+  }
+
+  // Characters (hippo-ish)
   const chars = [
-    { x: -28, skin: "#d4a880", shirt: "#e86a5a", hat: "#efc85a" },
-    { x: 28,  skin: "#a07050", shirt: "#5aa8e0", hat: "#98d86a" }
+    {x:-28, skin:"#6ab070", shirt:"#e85a4a", hat:"#f0c850"},
+    {x:28,  skin:"#5a9ac8", shirt:"#4aa0e0", hat:"#90d860"}
   ];
-
-  chars.forEach((c, i) => {
-    const bob = Math.sin(tm * 5.5 + i) * 2.2;
-    const side = i === 0 ? "host" : "guest";
+  chars.forEach((c,i)=>{
+    const bob = Math.sin(tm*5.2 + i)*2;
+    const side = i===0 ? "host" : "guest";
     const aim = (state.aim && state.aim[side]) || 0;
-
     ctx.save();
     ctx.translate(c.x, 0);
-    ctx.rotate(aim - (state.angle || 0));
+    ctx.rotate(aim - (state.angle||0));
 
-    // Body
+    // body
     ctx.fillStyle = c.shirt;
-    ctx.beginPath();
-    ctx.ellipse(0, 7 + bob, 17, 22, 0, 0, 7);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 6+bob, 16, 20, 0,0,7); ctx.fill();
 
-    // Head
+    // head (rounder, more hippo)
     ctx.fillStyle = c.skin;
-    ctx.beginPath();
-    ctx.arc(0, -19 + bob, 14, 0, 7);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -18+bob, 15, 13, 0,0,7); ctx.fill();
+    // snout
+    ctx.beginPath(); ctx.ellipse(0, -11+bob, 11, 7, 0,0,7); ctx.fill();
 
-    // Eyes
-    ctx.fillStyle = "#1e2428";
-    ctx.beginPath();
-    ctx.arc(-4.5, -20.5 + bob, 2.2, 0, 7);
-    ctx.arc(4.5, -20.5 + bob, 2.2, 0, 7);
-    ctx.fill();
+    // eyes
+    ctx.fillStyle = "#1a2228";
+    ctx.beginPath(); ctx.arc(-5,-20+bob,2.3,0,7); ctx.arc(5,-20+bob,2.3,0,7); ctx.fill();
 
-    // Hat
+    // hat
     ctx.fillStyle = c.hat;
-    ctx.beginPath();
-    ctx.ellipse(0, -31 + bob, 14, 4.5, 0, Math.PI, 0);
-    ctx.fill();
-
-    // Pointy hat top
-    ctx.fillStyle = "#fff0a8";
-    ctx.beginPath();
-    ctx.moveTo(0, -52 + bob);
-    ctx.lineTo(-6.5, -40 + bob);
-    ctx.lineTo(6.5, -40 + bob);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,-29+bob,13,4,0,Math.PI,0); ctx.fill();
+    ctx.fillStyle = "#fff0a0";
+    ctx.beginPath(); ctx.moveTo(0,-48+bob); ctx.lineTo(-6,-37+bob); ctx.lineTo(6,-37+bob); ctx.closePath(); ctx.fill();
 
     ctx.restore();
   });
 
-  // Side markers
-  ctx.fillStyle = "#e8c45a";
-  ctx.fillRect(-86, -7, 13, 14);
-  ctx.fillRect(73, -7, 13, 14);
-
+  // side markers
+  ctx.fillStyle = "#e0bc40";
+  ctx.fillRect(-84,-6,12,13); ctx.fillRect(72,-6,12,13);
   ctx.restore();
 
   // Particles
-  for (const p of state.particles || []) {
-    ctx.globalAlpha = Math.max(0, p.life / 0.85);
-    if (p.kind === "gas" || p.kind === "puff") {
-      const r = p.kind === "puff"
-        ? p.size * (1.1 - p.life * 0.4)
-        : p.size * (1.2 - p.life * 0.22);
-      ctx.fillStyle = p.kind === "puff" ? "rgba(175,240,85,0.35)" : "#b0ea65";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(230,255,160,0.55)";
-      ctx.beginPath();
-      ctx.arc(p.x - r * 0.2, p.y - r * 0.18, r * 0.4, 0, Math.PI * 2);
-      ctx.fill();
+  for(const p of state.particles||[]){
+    ctx.globalAlpha = Math.max(0, p.life/0.8);
+    if(p.kind==="gas"||p.kind==="puff"){
+      const r = p.kind==="puff" ? p.size*(1.1-p.life*0.35) : p.size*(1.15-p.life*0.2);
+      ctx.fillStyle = p.kind==="puff" ? "rgba(170,235,70,0.32)" : "#a8e850";
+      ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = "rgba(225,255,150,0.5)";
+      ctx.beginPath(); ctx.arc(p.x-r*0.18,p.y-r*0.16,r*0.38,0,Math.PI*2); ctx.fill();
     } else {
-      ctx.fillStyle = "#c8f4ff";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = "#c0f0ff";
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
     }
   }
   ctx.globalAlpha = 1;
 
   // HUD
-  ctx.fillStyle = "rgba(4,12,22,0.78)";
-  roundedRect(14, 12, 250, 88, 14);
-  ctx.fill();
+  ctx.fillStyle = "rgba(3,10,20,0.78)";
+  roundedRect(12,10,268,86,13); ctx.fill();
 
   ctx.fillStyle = "#fff";
-  ctx.font = "bold 19px system-ui";
-  ctx.fillText("❤️  " + state.health + "     🏁  " + Math.floor(state.score), 28, 42);
+  ctx.font = "bold 18px system-ui";
+  ctx.fillText("❤️ "+state.health+"    🏁 "+state.score, 26, 38);
 
   ctx.font = "13px system-ui";
-  ctx.fillText("Импульс: " + state.speed.toFixed(1), 28, 66);
+  ctx.fillText("Дистанция: "+Math.floor(state.distance)+" м", 26, 60);
 
-  ctx.fillStyle = "#8ed060";
-  ctx.fillRect(28, 78, Math.min(200, state.speed / 2.6 * 200), 6);
+  // progress bar
+  const progress = Math.min(1, state.distance / 9200);
+  ctx.fillStyle = "#1e3040";
+  roundedRect(26,72,230,8,4); ctx.fill();
+  ctx.fillStyle = "#8ed050";
+  roundedRect(26,72,230*progress,8,4); ctx.fill();
 
-  // Waiting hint
-  if (state.speed < 0.05 && !state.over) {
-    ctx.fillStyle = "rgba(3,16,26,0.65)";
-    roundedRect(560, 16, 320, 46, 12);
-    ctx.fill();
-    ctx.fillStyle = "#e8ffc8";
-    ctx.font = "bold 16px system-ui";
-    ctx.fillText("Плот ждёт вашего пука 💨", 580, 45);
+  if(state.speed < 0.3 && !state.over){
+    ctx.fillStyle = "rgba(2,14,24,0.6)";
+    roundedRect(560,14,320,42,11); ctx.fill();
+    ctx.fillStyle = "#e4ffc0";
+    ctx.font = "bold 15px system-ui";
+    ctx.fillText("Пукай, чтобы ускориться 💨", 580, 40);
   }
 
-  // Game over overlay
-  if (state.over) {
-    ctx.fillStyle = "rgba(3,10,18,0.78)";
-    ctx.fillRect(0, 0, w, h);
+  if(state.over){
+    ctx.fillStyle = "rgba(2,8,16,0.8)";
+    ctx.fillRect(0,0,w,h);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    ctx.font = "bold 40px system-ui";
-    ctx.fillText(state.health <= 0 ? "ПЛОТ РАЗБИЛСЯ" : "ФИНИШ!", w / 2, h / 2 - 10);
+    ctx.font = "bold 38px system-ui";
+    ctx.fillText(state.health<=0 ? "ПЛОТ РАЗБИЛСЯ" : "ФИНИШ! 🎉", w/2, h/2-12);
     ctx.font = "18px system-ui";
-    ctx.fillText("Счёт: " + Math.floor(state.score), w / 2, h / 2 + 32);
+    ctx.fillText("Дистанция: "+Math.floor(state.distance)+" м", w/2, h/2+28);
     ctx.textAlign = "left";
   }
 }
 
-// --- Input ---
-async function publishInput() {
-  if (!room || !uid) return;
-  try {
-    await set(ref(db, `rooms/${room}/inputs/${role}`), {
-      left: input.left,
-      right: input.right,
-      fart: input.fart
-    });
-  } catch (e) {
-    say("Ошибка отправки управления: " + e.message);
-  }
+// Input
+async function publishInput(){
+  if(!room||!uid) return;
+  try{ await set(ref(db,`rooms/${room}/inputs/${role}`),{left:input.left,right:input.right,fart:input.fart}); }
+  catch(e){ say("Ошибка отправки: "+e.message); }
 }
-
-function hold(key, on) {
-  if (input[key] === on) return;
-  input[key] = on;
-  publishInput();
+function hold(key,on){ if(input[key]===on) return; input[key]=on; publishInput(); }
+function bindHold(id,key){
+  const el=$(id);
+  el.addEventListener("pointerdown",e=>{e.preventDefault();hold(key,true);});
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>hold(key,false)));
 }
+bindHold("leftBtn","left"); bindHold("rightBtn","right"); bindHold("fartBtn","fart");
 
-function bindHold(id, key) {
-  const el = $(id);
-  el.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    hold(key, true);
-  });
-  ["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
-    el.addEventListener(ev, () => hold(key, false))
-  );
-}
-
-bindHold("leftBtn", "left");
-bindHold("rightBtn", "right");
-bindHold("fartBtn", "fart");
-
-window.addEventListener("keydown", e => {
-  if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
-  if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") hold("left", true);
-  if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") hold("right", true);
-  if (e.code === "Space") hold("fart", true);
+window.addEventListener("keydown",e=>{
+  if(["ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
+  if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a") hold("left",true);
+  if(e.key==="ArrowRight"||e.key.toLowerCase()==="d") hold("right",true);
+  if(e.code==="Space") hold("fart",true);
 });
-
-window.addEventListener("keyup", e => {
-  if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") hold("left", false);
-  if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") hold("right", false);
-  if (e.code === "Space") hold("fart", false);
+window.addEventListener("keyup",e=>{
+  if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a") hold("left",false);
+  if(e.key==="ArrowRight"||e.key.toLowerCase()==="d") hold("right",false);
+  if(e.code==="Space") hold("fart",false);
 });
+window.addEventListener("blur",()=>{cleanInput();publishInput();});
 
-window.addEventListener("blur", () => {
-  cleanInput();
-  publishInput();
-});
-
-// --- Buttons ---
-$("restartBtn").onclick = async () => {
-  if (role !== "host") {
-    say("Попроси хоста перезапустить раунд.");
-    return;
-  }
+$("restartBtn").onclick = async ()=>{
+  if(role!=="host"){ say("Попроси хоста перезапустить."); return; }
   const fresh = initial();
-  lastFart = { host: 0, guest: 0 };
-  lastPulse = { host: 0, guest: 0 };
-  await update(roomRef, { state: fresh });
+  lastFart={host:0,guest:0}; lastPulse={host:0,guest:0};
+  await update(roomRef,{state:fresh});
 };
-
 $("createBtn").onclick = createRoom;
 $("joinBtn").onclick = joinRoom;
-
-$("copyBtn").onclick = () => {
-  navigator.clipboard?.writeText(room).then(() => {
-    $("copyBtn").textContent = "Скопировано!";
-    setTimeout(() => { $("copyBtn").textContent = "Копировать"; }, 1600);
-  });
-};
-
-$("leaveBtn").onclick = async () => {
-  stopLoop();
-  if (unsub) unsub();
-  unsub = null;
-  cleanInput();
-
-  if (role === "host") {
-    try { await remove(roomRef); } catch (e) {}
-  } else {
-    try { await update(roomRef, { guest: null }); } catch (e) {}
-  }
-
-  room = null;
-  state = null;
-  role = null;
-  $("play").classList.add("hidden");
-  $("lobby").classList.remove("hidden");
-  $("invite").classList.add("hidden");
+$("copyBtn").onclick = ()=>navigator.clipboard?.writeText(room).then(()=>{
+  $("copyBtn").textContent="Скопировано!";
+  setTimeout(()=>$("copyBtn").textContent="Копировать",1500);
+});
+$("leaveBtn").onclick = async ()=>{
+  stopLoop(); if(unsub) unsub(); unsub=null; cleanInput();
+  if(role==="host"){ try{await remove(roomRef);}catch(e){} }
+  else { try{await update(roomRef,{guest:null});}catch(e){} }
+  room=null; state=null; role=null;
+  $("play").classList.add("hidden"); $("lobby").classList.remove("hidden"); $("invite").classList.add("hidden");
   setConnection("Ты вышла из комнаты.");
 };
 </script>
