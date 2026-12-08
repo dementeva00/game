@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fart Together — онлайн для двоих</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b2940;--line:#344761;--pink:#f08bbd;--purple:#aa91f4;--mint:#9be6c5}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#243a55,#101827 65%);color:#f5f7fb;font:16px system-ui,Arial,sans-serif;min-height:100vh}
+main{max-width:980px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(25px,5vw,40px);margin:5px 0}.sub{color:#bac8da;margin:0 0 16px}
+.panel{background:#1b2940;border:1px solid #344761;border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}button,input{font:inherit;border-radius:11px;padding:11px 14px;border:1px solid #52647e}
+button{background:#e8a4c9;color:#24172a;font-weight:750;cursor:pointer}button.secondary{background:#2a3c56;color:#fff}button:disabled{opacity:.5;cursor:not-allowed}
+input{background:#101827;color:white;min-width:160px;flex:1}
+#game{display:none}.hud{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}.pill{background:#2a3c56;border:1px solid #405672;border-radius:99px;padding:7px 12px;font-size:14px}
+canvas{display:block;width:100%;height:auto;border-radius:15px;border:2px solid #56718c;background:#287d9b;touch-action:none}
+.small{font-size:13px;color:#b9c7d8;line-height:1.5}.status{font-weight:700;color:var(--mint)}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}.controls b{display:block;margin-bottom:4px}
+kbd{background:#101827;border:1px solid #52647e;border-radius:5px;padding:2px 6px}
+#roomLink{font-size:13px;overflow-wrap:anywhere;color:#b9e8ff}
+@media(max-width:600px){main{padding:12px}.controls{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<div class="top"><div><h1>💨 FART TOGETHER</h1><p class="sub">Два бегемотика. Один плот. Много плохих решений.</p></div><div class="pill">ОНЛАЙН • 2 ИГРОКА</div></div>
+<section id="lobby" class="panel">
+<h2>Собираем команду</h2>
+<p class="small">Создай комнату и отправь подруге ссылку. Или введи код комнаты, который она тебе прислала.</p>
+<div class="row"><button id="create">Создать комнату</button><input id="code" placeholder="Код комнаты"><button id="join" class="secondary">Подключиться</button></div>
+<p id="lobbyStatus" class="small" aria-live="polite">Подключение к игровому сервису начнётся после выбора действия.</p>
+<div id="shareBox" hidden><p><b>Отправь подруге эту ссылку:</b></p><p id="roomLink"></p><div class="row"><button id="copy" class="secondary">Скопировать ссылку</button><span class="small">Жди, пока подруга подключится.</span></div></div>
+</section>
+<section id="game">
+<div class="hud"><span class="pill" id="players">Ожидание второго игрока…</span><span class="pill">🏁 Прогресс: <b id="progress">0%</b></span><span class="pill">🛶 Прочность: <b id="health">100%</b></span><span class="pill">💨 Заряд: <b id="fuel">100%</b></span></div>
+<canvas id="screen" width="900" height="620"></canvas>
+<div class="panel row"><span class="status" id="gameStatus">Подключитесь вдвоём, чтобы начать!</span><span style="flex:1"></span><button id="restart" class="secondary" disabled>Начать заново</button><button id="leave" class="secondary">Выйти</button></div>
+<div class="panel controls"><div><b style="color:var(--pink)">🦛 Игрок 1 — розовый</b><span class="small"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — перемещение · <kbd>Space</kbd> — пук</span></div><div><b style="color:var(--purple)">🦛 Игрок 2 — фиолетовый</b><span class="small"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> — перемещение · <kbd>Enter</kbd> — пук</span></div></div>
+<p class="small">Подсказка: бегайте по плоту, уворачивайтесь от препятствий и используйте пуки для движения вперёд. Если столкнуться с препятствием — плот теряет прочность.</p>
+</section>
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), lobby=$('lobby'),game=$('game'),canvas=$('screen'),ctx=canvas.getContext('2d');
+let peer=null,conn=null,isHost=false,connected=false,roomId='',raf=0,last=0,keys={},state=null,localPlayer=0,lastFart=0;
+const W=900,H=620;
+function say(s){$('lobbyStatus').textContent=s}
+function setStatus(s){$('gameStatus').textContent=s}
+function makeState(){return {started:false,over:false,won:false,progress:0,health:100,fuel:100,raftX:450,raftY:445,tilt:0,players:[{x:405,y:440,color:'#f08bbd',name:'1'},{x:495,y:440,color:'#aa91f4',name:'2'}],obstacles:Array.from({length:26},(_,i)=>({x:90+Math.random()*720,y:-i*240-180,r:23+Math.random()*17,type:['🪨','🪵','🌀','🌊'][i%4],hit:false})),puffs:[],seed:1};}
+function setupPeer(){
+ if(!window.Peer){say('Не удалось загрузить игровой сервис. Проверь интернет или попробуй позже.');return false}
+ peer=new Peer();
+ peer.on('error',e=>say('Ошибка соединения: '+(e.type||e.message||'неизвестная ошибка')));
+ return true;
+}
+function createRoom(){
+ if(!setupPeer())return;
+ $('create').disabled=true;say('Создаём комнату…');
+ peer.on('open',id=>{
+  roomId=id;isHost=true;localPlayer=0;state=makeState();
+  const url=location.href.split('#')[0]+'#room='+encodeURIComponent(id);
+  $('roomLink').textContent=url;$('shareBox').hidden=false;
+  lobby.style.display='block';game.style.display='block';
+  $('players').textContent='Ты — игрок 1 · ждём подругу';
+  say('Комната готова! Отправь ссылку подруге.');
+  peer.on('connection',c=>{if(conn){c.close();return}conn=c;wireConnection();});
+  beginLoop();
+ });
+}
+function joinRoom(id){
+ if(!id){say('Введи код комнаты.');return}
+ if(!setupPeer())return;
+ $('join').disabled=true;say('Подключаемся к комнате…');isHost=false;localPlayer=1;roomId=id;
+ peer.on('open',()=>{conn=peer.connect(id,{reliable:true});wireConnection();});
+}
+function wireConnection(){
+ conn.on('open',()=>{
+  connected=true;$('players').textContent='🟢 Вы вдвоём в игре';setStatus('Команда собрана! Нажмите «Начать заново».');
+  if(isHost)conn.send({type:'init',state});
+  $('restart').disabled=false;
+ });
+ conn.on('data',msg=>{
+  if(isHost){if(msg.type==='input')remoteInput=msg.input;if(msg.type==='restart'){state=makeState();state.started=true;setStatus('Поплыли!');}}
+  else if(msg.type==='init'||msg.type==='state'){state=msg.state; if(msg.type==='init'){$('restart').disabled=false;setStatus('Команда собрана!');}}
+ });
+ conn.on('close',()=>{connected=false;$('players').textContent='Подруга отключилась';setStatus('Соединение потеряно.');});
+ conn.on('error',()=>{connected=false;setStatus('Ошибка соединения.');});
+}
+let remoteInput={left:false,right:false,up:false,down:false,fart:false};
+function getInput(p){
+ if(p===localPlayer)return {left:!!(keys[p===0?'a':'ArrowLeft']),right:!!(keys[p===0?'d':'ArrowRight']),up:!!(keys[p===0?'w':'ArrowUp']),down:!!(keys[p===0?'s':'ArrowDown']),fart:false};
+ return remoteInput;
+}
+function sendInput(){
+ if(!conn||!connected||isHost)return;
+ conn.send({type:'input',input:getInput(1)});
+}
+function fart(){
+ if(!state||!state.started||state.over||performance.now()-lastFart<500)return;
+ lastFart=performance.now();
+ if(isHost)state.puffs.push({x:state.raftX,y:state.raftY+55,t:0});
+ else if(conn&&connected)conn.send({type:'fart'});
+}
+function tick(dt){
+ if(!state||!isHost||!state.started||state.over)return;
+ const inputs=[getInput(0),remoteInput];
+ state.players.forEach((p,i)=>{
+  const a=inputs[i],v=175*dt;
+  if(a.left)p.x-=v;if(a.right)p.x+=v;if(a.up)p.y-=v;if(a.down)p.y+=v;
+  p.x=Math.max(state.raftX-80,Math.min(state.raftX+80,p.x));
+  p.y=Math.max(state.raftY-55,Math.min(state.raftY+55,p.y));
+ });
+ // Players' coordinated fart bursts propel the raft up the river.
+ state.progress+=dt*1.1;
+ state.fuel=Math.min(100,state.fuel+dt*2.4);
+ state.obstacles.forEach(o=>{
+  o.y+=dt*(115+state.progress*.35);
+  if(!o.hit&&Math.abs(o.y-state.raftY)<35&&Math.abs(o.x-state.raftX)<90){
+   o.hit=true;state.health-=o.type==='🌀'?22:14;state.tilt=(Math.random()-.5)*.8;
+   state.puffs.push({x:o.x,y:o.y,t:0,hit:true});
+  }
+  if(o.y>H+70){o.y=-120-Math.random()*250;o.x=70+Math.random()*760;o.hit=false;}
+ });
+ state.puffs.forEach(p=>p.t+=dt);state.puffs=state.puffs.filter(p=>p.t<1);
+ state.raftX+=Math.sin(state.tilt)*dt*35;state.raftX=Math.max(150,Math.min(750,state.raftX));state.tilt*=.97;
+ if(state.health<=0){state.health=0;state.over=true;setStatus('Плот развалился! Попробуйте ещё раз 😵');}
+ if(state.progress>=100){state.progress=100;state.over=true;state.won=true;setStatus('ПОБЕДА! Вы доплыли вместе! 🏆');}
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#5bc4d4');grad.addColorStop(1,'#17698e');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ // Riverbanks and moving current
+ ctx.fillStyle='#387c4c';ctx.fillRect(0,0,42,H);ctx.fillRect(W-42,0,42,H);
+ for(let i=0;i<34;i++){let y=(i*93+((state?.progress||0)*18))%H;ctx.strokeStyle='rgba(220,250,255,.2)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(65,y);ctx.quadraticCurveTo(450,y-20,835,y+8);ctx.stroke();}
+ if(!state)return;
+ state.obstacles.forEach(o=>{ctx.font='42px serif';ctx.textAlign='center';ctx.fillText(o.type,o.x,o.y);});
+ // raft
+ ctx.save();ctx.translate(state.raftX,state.raftY);ctx.rotate(state.tilt);
+ ctx.fillStyle='#87532e';ctx.strokeStyle='#4b321f';ctx.lineWidth=7;ctx.beginPath();ctx.roundRect(-115,-82,230,164,22);ctx.fill();ctx.stroke();
+ for(let y=-52;y<=52;y+=34){ctx.strokeStyle='#c48c50';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-100,y);ctx.lineTo(100,y);ctx.stroke();}
+ ctx.restore();
+ state.players.forEach((p,i)=>{
+  ctx.fillStyle=p.color;ctx.beginPath();ctx.ellipse(p.x,p.y,25,29,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ffd2c4';ctx.beginPath();ctx.ellipse(p.x,p.y+12,18,11,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#2c2030';ctx.beginPath();ctx.arc(p.x-8,p.y-7,3.5,0,7);ctx.arc(p.x+8,p.y-7,3.5,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 14px system-ui';ctx.fillText(i===0?'1':'2',p.x,p.y-38);
+ });
+ state.puffs.forEach(p=>{ctx.globalAlpha=1-p.t;ctx.font='30px serif';ctx.fillText(p.hit?'💥':'💨',p.x,p.y-p.t*60);ctx.globalAlpha=1;});
+ if(!state.started){ctx.fillStyle='rgba(10,20,30,.55)';ctx.fillRect(0,0,W,H);ctx.fillStyle='white';ctx.font='bold 32px system-ui';ctx.fillText('ЖДЁМ СТАРТА КОМАНДЫ',W/2,H/2); }
+ if(state.over){ctx.fillStyle='rgba(10,20,30,.55)';ctx.fillRect(0,0,W,H);ctx.fillStyle='white';ctx.font='bold 38px system-ui';ctx.fillText(state.won?'ВЫ ПОБЕДИЛИ!':'ПОПРОБУЙТЕ ЕЩЁ!',W/2,H/2);}
+}
+function renderHud(){
+ if(!state)return;
+ $('progress').textContent=Math.floor(state.progress)+'%';$('health').textContent=Math.floor(state.health)+'%';$('fuel').textContent=Math.floor(state.fuel)+'%';
+}
+function loop(t){
+ let dt=Math.min(.04,(t-last)/1000||0);last=t;
+ if(isHost&&state){tick(dt);if(conn&&connected)conn.send({type:'state',state});}
+ draw();renderHud();sendInput();raf=requestAnimationFrame(loop);
+}
+function beginLoop(){cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);}
+function startGame(){
+ if(!connected){setStatus('Сначала дождитесь подключения подруги.');return}
+ if(isHost){state=makeState();state.started=true;setStatus('Поплыли!');conn.send({type:'state',state});}
+ else conn.send({type:'restart'});
+}
+document.addEventListener('keydown',e=>{
+ let k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+ if(!keys[k]&&(k===' '||k==='Enter'))fart();keys[k]=true;
+});
+document.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
+$('create').onclick=createRoom;
+$('join').onclick=()=>joinRoom($('code').value.trim());
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('roomLink').textContent);$('copy').textContent='Скопировано!'}catch(e){say('Скопируй ссылку вручную.')}};
+$('restart').onclick=startGame;
+$('leave').onclick=()=>{if(conn)conn.close();if(peer)peer.destroy();cancelAnimationFrame(raf);location.href=location.href.split('#')[0];};
+const hash=new URLSearchParams(location.hash.slice(1));if(hash.get('room')){$('code').value=hash.get('room');say('Ссылка-приглашение найдена. Нажми «Подключиться».');}
+})();
+</script></body></html>
