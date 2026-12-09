@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Плот на двоих — онлайн</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#071018;color:#e8f0f8;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;min-height:100vh}
+main{width:min(980px,100%);padding:14px 12px 24px}
+.panel{background:#122033;border:1px solid #2a4058;border-radius:18px;padding:15px 17px;margin-bottom:12px}
+h1{font-size:25px;margin-bottom:3px}
+.muted{color:#8aa0b8;font-size:13.5px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+input{background:#0b1522;border:1px solid #3a5168;border-radius:12px;padding:11px 13px;color:#fff;font-size:15px;min-width:130px;outline:none}
+input:focus{border-color:#7ecb5a}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px;background:#9fdf6a;color:#13210c;cursor:pointer}
+button:active{transform:scale(.96)}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.secondary{background:#2a3e55;color:#e4eef8}
+select{background:#0b1522;border:1px solid #3a5168;border-radius:12px;padding:10px;color:#fff;font-size:15px}
+#wrap{position:relative;margin-top:8px}
+#wrap canvas{display:block;width:100%;height:auto;max-height:70vh;border-radius:16px;border:1px solid #355a6e;touch-action:none;cursor:grab}
+#game{position:absolute;left:0;top:0;pointer-events:none;border:0!important}
+#status{padding:9px 2px 2px;color:#b0c4d8;font-size:14.5px;min-height:22px}
+#roomCode{font-weight:800;letter-spacing:3px;color:#b0f080;font-size:19px}
+.controls{display:flex;justify-content:center;gap:11px;margin-top:12px}
+.controls button{min-width:78px;font-size:17px;padding:13px 15px;touch-action:none;user-select:none}
+#fartBtn{background:#c4f05e;font-size:19px;min-width:108px}
+.hidden{display:none!important}
+.pill{display:inline-block;padding:4px 10px;border-radius:28px;background:#1e3148;color:#c0d4e8;font-size:12px;font-weight:600}
+.hint{text-align:center;margin-top:9px;font-size:12.5px;color:#738aa0}
+</style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <h1>💨 Плот на двоих</h1>
+    <div class="muted">Один плот, два игрока, одна река. Создай комнату и отправь код подруге.</div>
+  </div>
+
+  <section class="panel" id="lobby">
+    <div class="row" style="margin-bottom:12px">
+      <button id="createBtn">Создать комнату</button>
+      <input id="joinCode" maxlength="6" placeholder="Код комнаты" autocomplete="off">
+      <button class="secondary" id="joinBtn">Войти</button>
+    </div>
+    <div class="muted" id="connection">Подключаемся к Firebase…</div>
+    <div class="row" style="margin-top:12px"><span class="muted">Твой герой:</span><select id="selAn"></select><select id="selHat"></select><select id="selGas"></select></div>
+    <div id="invite" class="hidden" style="margin-top:11px">
+      Код для подруги: <span id="roomCode"></span>
+      <button class="secondary" id="copyBtn" style="margin-left:7px;padding:7px 11px;font-size:13px">Копировать</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="play">
+    <div class="row" style="justify-content:space-between">
+      <span id="roomLabel" class="pill"></span>
+      <span id="players" class="pill">Игроки: 1/2</span>
+      <button class="secondary" id="leaveBtn" style="padding:7px 12px;font-size:13px">Выйти</button>
+    </div>
+    <div id="status">Ждём второго игрока…</div>
+    <div id="wrap"><canvas id="game" width="900" height="580"></canvas></div>
+    <div class="controls">
+      <button class="secondary" id="leftBtn" aria-label="Повернуть влево">◀</button>
+      <button id="fartBtn">💨 ПУК!</button>
+      <button class="secondary" id="rightBtn" aria-label="Повернуть вправо">▶</button>
+    </div>
+    <div class="controls"><button class="secondary" id="camBtn">🎥 Камера: вручную</button><button class="secondary hidden" id="restartBtn">↻ Играть снова</button></div>
+    <div class="hint">
+      <b>A / D</b> или <b>← / →</b> — направить сопло (пук с края плота ещё и закручивает его). <b>Зажми Пробел / ПУК!</b>: чем дольше держишь, тем сильнее; отпустил — пук. Пока никто не пукает, плот стоит. <b>Мышь или палец по экрану — крутить камеру, колесо — приблизить</b>. Жёлтая стрелка у героя показывает, куда он толкает плот. Пукайте вместе: <b>два пука за 0,3 с дают ×1,7</b>.
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getDatabase, ref, set, get, update, onValue, runTransaction, remove } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCndKmJwkKswMFEKqxa2WLohguEokDeulQ",
+  authDomain: "game-baf60.firebaseapp.com",
+  databaseURL: "https://game-baf60-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "game-baf60",
+  storageBucket: "game-baf60.firebasestorage.app",
+  messagingSenderId: "142996168808",
+  appId: "1:142996168808:web:be9d30585b9ada6d455bdd"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app), db = getDatabase(app);
+const $ = id => document.getElementById(id);
+const say = t => $("status").textContent = t;
+
+const W = 900, H = 580, FIN = 7000, GAS_COST = 28, SYNC_WIN = 0.3, RR = 62, I = 7000;
+// d — расстояние от старта (d = 400 − y). Канал: смещение центра и полуширина по контрольным точкам
+const CP=[[0,0],[900,0],[1300,110],[1700,-110],[2100,90],[2500,0],[3500,0],[3800,-120],[4100,120],[4400,-120],[4700,0],[5300,60],[5800,-60],[6200,0],[7600,0]];
+const HP=[[0,320],[500,320],[900,225],[1700,215],[1800,160],[2500,160],[2600,235],[3500,230],[3600,200],[4400,200],[4600,250],[5800,250],[5900,225],[7600,225]];
+const HAZ=[{d0:1800,d1:2100,s:-1},{d0:2100,d1:2400,s:1},{d0:5000,d1:5400,s:0}];
+function sm(P,d){ if(d<=P[0][0]) return P[0][1]; for(let i=1;i<P.length;i++) if(d<=P[i][0]){ let u=(d-P[i-1][0])/(P[i][0]-P[i-1][0]); u=u*u*(3-2*u); return P[i-1][1]+(P[i][1]-P[i-1][1])*u; } return P[P.length-1][1]; }
+const cxAt=y=>450+sm(CP,400-y), hwAt=y=>sm(HP,400-y), hazAt=(d,sg)=>HAZ.some(z=>d>=z.d0&&d<=z.d1&&(z.s===0||z.s===sg));
+function hitN(s,nx,ny,pen,key,thr,svx=0,svy=0){      // общий отскок: выталкивание, отражение скорости, закрутка, урон по силе удара
+  s.x+=nx*pen; s.y+=ny*pen;
+  const vn=(s.vx-svx)*nx+(s.vy-svy)*ny;
+  if(vn<0){ s.vx-=1.5*vn*nx; s.vy-=1.5*vn*ny; s.w+=((s.vx-svx)*ny-(s.vy-svy)*nx)*.003;
+    if(-vn>thr && (hit[key]||0)<s.t){ hit[key]=s.t+.8; s.hp-=(-vn>260?2:1); splash(s.x,s.y); if(s.hp<=0) s.over=1; } }
+}
+const KINDS = ["rock","log","whirlpool","bumper","windmill","current","mine","shark","geyser"];
+let uid, room, role, rr, hasGuest = false;
+let state = null, snap = null, view = null, obs = [], hit = {}, seen = {};
+let inp = {left:0,right:0,fart:0}, rin = {left:0,right:0,fart:0};
+let lastP = {host:-9,guest:-9}, parts = [], flash = 0, unsubs = [];
+let simTimer = null, pubTimer = null, raf = null, lastFrame = 0, lastSim = 0;
+const cv = $("game"), ctx = cv.getContext("2d");
+const AN=[{n:"Бегемот",b:"#b9a0d8",s:"#e4d4f4",e:"#8e72b8"},{n:"Кот",b:"#f0a050",s:"#ffdcb0",e:"#d07a2e"},{n:"Лягушка",b:"#6cc860",s:"#c8f2a8",e:"#3e9a3a"},{n:"Медведь",b:"#a8744c",s:"#e4bc94",e:"#7c5232"}];
+const GAS=["#a8e850","#ff8fd0","#8fd8ff","#c9a0ff"], HATS=["Без шляпы","Колпак","Корона","Бантик"];
+const fill=(id,a)=>{$(id).innerHTML=a.map((x,i)=>`<option value="${i}">${x}</option>`).join("");};
+fill("selAn",AN.map(a=>a.n)); fill("selHat",HATS); fill("selGas",["Зелёный газ","Розовый газ","Голубой газ","Фиолетовый газ"]);
+const mine=()=>({an:+$("selAn").value,hat:+$("selHat").value,gas:+$("selGas").value});
+let looks={host:{an:0,hat:0,gas:0},guest:{an:1,hat:0,gas:1}};
+function drawAnimal(an,hat,bob){
+  const a=AN[an]||AN[0]; ctx.lineWidth=3; ctx.strokeStyle="#3a2430"; ctx.lineJoin="round";
+  const E=(x,y,rx,ry,f)=>{ctx.fillStyle=f;ctx.beginPath();ctx.ellipse(x,y+bob,rx,ry,0,0,7);ctx.fill();ctx.stroke();};
+  E(0,8,19,17,a.b);
+  for(const x of [-13,13]) E(x,-24,6,6,a.e);
+  E(0,-12,19,16,a.b); E(0,-5,11,8,a.s);
+  ctx.fillStyle="#3a2430"; ctx.beginPath(); ctx.arc(-3.5,-6+bob,1.6,0,7); ctx.arc(3.5,-6+bob,1.6,0,7); ctx.fill();
+  for(const x of [-8,8]){ E(x,-17,4.6,4.6,"#fff"); ctx.fillStyle="#2a1a24"; ctx.beginPath(); ctx.arc(x,-16.5+bob,2.2,0,7); ctx.fill(); ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(x+1,-17.8+bob,.9,0,7); ctx.fill(); }
+  ctx.fillStyle="rgba(255,110,140,.5)"; for(const x of [-14,14]){ctx.beginPath();ctx.arc(x,-9+bob,3.4,0,7);ctx.fill();}
+  if(hat===1){ ctx.fillStyle="#ff6fa8"; ctx.beginPath(); ctx.moveTo(0,-50+bob); ctx.lineTo(-11,-27+bob); ctx.lineTo(11,-27+bob); ctx.closePath(); ctx.fill(); ctx.stroke(); E(0,-50,4,4,"#ffe060"); }
+  if(hat===2){ ctx.fillStyle="#ffd34a"; ctx.beginPath(); ctx.moveTo(-13,-26+bob); ctx.lineTo(-14,-40+bob); ctx.lineTo(-6,-33+bob); ctx.lineTo(0,-42+bob); ctx.lineTo(6,-33+bob); ctx.lineTo(14,-40+bob); ctx.lineTo(13,-26+bob); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if(hat===3){ ctx.fillStyle="#ff6fa8"; ctx.beginPath(); ctx.moveTo(12,-27+bob); ctx.lineTo(24,-35+bob); ctx.lineTo(24,-19+bob); ctx.closePath(); ctx.moveTo(12,-27+bob); ctx.lineTo(0,-35+bob); ctx.lineTo(0,-19+bob); ctx.closePath(); ctx.fill(); ctx.stroke(); E(12,-27,4,4,"#ffb0d0"); }
+}
+
+// детерминированный генератор: оба игрока строят одну и ту же реку из seed
+function rng(s){ return () => { s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function build(seed){
+  const r = rng(seed); obs = [];
+  const P=(d,k,o={})=>{ const y=400-d; obs.push({k,y,x:cxAt(y)+(o.dx||0),hw:hwAt(y),r:o.r||24,ph:r()*6.28,dir:o.dir||1,amp:0,w:o.w||0,L:o.L||0,bars:o.bars||0,spiky:!!o.spiky,gr:o.gr||0,holes:o.holes||[]}); };
+  P(1100,"rock",{dx:-80,r:28}); P(1250,"current",{dir:1}); P(1380,"rock",{dx:90,r:28}); P(1550,"bumper",{dx:-30}); P(1650,"current",{dir:-1});   // А: разгон
+  P(1950,"rot",{w:1.5,L:75,bars:1,spiky:true}); P(2250,"rot",{w:-1.8,L:75,bars:1,spiky:true});                                                        // Б: коридор с шипами
+  P(2750,"gate",{gr:105,holes:[0]}); P(3150,"gate",{gr:92,holes:[-100,100]}); P(3350,"mine",{dx:-120});                                                 // В: ворота
+  P(3900,"bumper",{dx:90}); P(4250,"bumper",{dx:-90}); P(4000,"current",{dir:-1}); P(4350,"current",{dir:1});                                          // Г: повороты
+  P(4900,"rot",{w:1.1,L:85,bars:2}); P(5250,"rot",{w:-1.6,L:85,bars:1,spiky:true}); P(5600,"rot",{w:1.3,L:85,bars:2});                                 // Д: вращающиеся
+  P(6000,"mine",{dx:-110}); P(6000,"mine",{dx:110}); P(6300,"gate",{gr:90,holes:[-70]}); P(6600,"rot",{w:-1.4,L:85,bars:2}); P(6850,"bumper",{dx:0}); // Е: финиш
+  buildMeshes();
+}
+const ox = (o,t) => o.x + Math.sin(t*.9+o.ph)*o.amp;
+const fresh = () => ({x:450,y:400,vx:0,vy:0,ah:0,ag:0,a:0,hp:5,t:0,over:0,win:0,gh:100,gg:100,fh:0,fg:0,sy:0,ch:0,cg:0,wh:0,wg:0,w:0});
+const RIM={host:[-46,-14],guest:[46,-14]};
+function rim(side,ra){ const [lx,ly]=RIM[side]; return [lx*Math.cos(ra)+ly*Math.sin(ra), lx*Math.sin(ra)-ly*Math.cos(ra)]; }
+let holdT={host:0,guest:0}, prevF={host:0,guest:0};
+
+try{
+  uid = (await signInAnonymously(auth)).user.uid;
+  $("connection").textContent = "Подключено ✓ Можно создавать комнату.";
+}catch(e){ $("connection").textContent = "Не удалось подключиться: "+e.message; }
+
+async function createRoom(){
+  if(!uid) return alert("Firebase ещё не подключился.");
+  const c = Math.random().toString(36).slice(2,8).toUpperCase();
+  const seed = Math.floor(Math.random()*1e9);
+  try{
+    await set(ref(db,"rooms/"+c),{host:uid,guest:null,seed,created:Date.now()});
+    room=c; role="host"; rr=ref(db,"rooms/"+c);
+    build(seed); state=fresh(); view=state; hit={};
+    enterGame();
+  }catch(e){ alert("Не удалось создать комнату: "+e.message); }
+}
+
+async function joinRoom(){
+  if(!uid) return alert("Firebase ещё не подключился.");
+  const c = $("joinCode").value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(c)) return alert("Введи шестизначный код.");
+  try{
+    const snp = await get(ref(db,"rooms/"+c));
+    if(!snp.exists()) return alert("Комната не найдена.");
+    if(snp.val().host===uid) return alert("Ты создатель этой комнаты.");
+    const tx = await runTransaction(ref(db,"rooms/"+c+"/guest"), v => (v===null||v===uid)?uid:undefined);
+    if(!tx.committed) return alert("В комнате уже два игрока.");
+    room=c; role="guest"; rr=ref(db,"rooms/"+c);
+    snap=null; view=null; seen={};
+    enterGame();
+  }catch(e){ alert("Не удалось войти: "+e.message); }
+}
+
+function listen(path, cb){ unsubs.push(onValue(ref(db,"rooms/"+room+"/"+path), cb)); }
+
+function enterGame(){
+  $("lobby").classList.add("hidden"); $("play").classList.remove("hidden");
+  $("roomLabel").textContent = "КОМНАТА "+room+(role==="host"?" · ты хост":" · ты гость");
+  $("invite").classList.toggle("hidden", role!=="host");
+  $("roomCode").textContent = room;
+
+  if(role==="host"){
+    listen("guest", s => { hasGuest = !!s.val(); $("players").textContent="Игроки: "+(hasGuest?2:1)+"/2";
+      say(hasGuest ? (state.over ? "Раунд окончен." : "Вы вдвоём! Пукайте вместе.") : "Ждём подругу. Код: "+room); });
+    listen("in/guest", s => { rin = s.val() || {left:0,right:0,fart:0}; });
+    simTimer = setInterval(simTick, 33);
+    pubTimer = setInterval(publish, 70);
+  } else {
+    $("players").textContent = "Игроки: 2/2";
+    listen("seed", s => { if(s.exists()){ build(s.val()); snap=null; view=null; seen={}; parts=[]; } });
+    listen("s", s => { if(!s.exists()) return; snap = s.val(); if(!view) view = {...snap}; onEvents(snap); });
+    listen("host", s => { if(!s.exists()){ say("Комната закрыта хостом."); } });
+    say("Подключились к хосту.");
+  }
+  set(ref(db,"rooms/"+room+"/look/"+role),mine()).catch(()=>{});
+  listen("look",v=>{ const o=v.val()||{}; looks={host:{...looks.host,...o.host},guest:{...looks.guest,...o.guest}}; });
+  lastFrame = performance.now(); lastSim = lastFrame;
+  raf = requestAnimationFrame(frame);
+}
+
+// ---------- симуляция (только у хоста) ----------
+function simTick(){
+  const now = performance.now(), dt = Math.min(.06,(now-lastSim)/1000); lastSim = now;
+  const s = state; if(!s || s.over || !hasGuest) return;
+  s.t += dt;
+  for(const side of ["host","guest"]){
+    const i = side==="host" ? inp : rin, c = side[0];
+    s["a"+c] += ((i.right?1:0)-(i.left?1:0))*dt*3.6;
+    s["g"+c] = Math.min(100, s["g"+c]+dt*16);
+    if(i.fart){ holdT[side]+=dt; s["c"+c]=Math.min(1,holdT[side]/.8); }
+    else { if(prevF[side]) fart(side, Math.max(.35,Math.min(1,holdT[side]/.8))); holdT[side]=0; s["c"+c]=0; }
+    prevF[side]=i.fart?1:0;
+  }
+  const sa=Math.sin(s.a), ca=Math.cos(s.a);
+  let vf=s.vx*sa-s.vy*ca, vl=s.vx*ca+s.vy*sa;          // скорость вдоль плота и боком (киль гасит боковой снос)
+  vf*=Math.pow(.45,dt); vl*=Math.pow(.15,dt);
+  s.vx=vf*sa+vl*ca; s.vy=-vf*ca+vl*sa;
+  s.w*=Math.pow(.3,dt); s.a+=s.w*dt;                    // вращение с сопротивлением воды
+  const spd=Math.hypot(s.vx,s.vy); if(spd>460){ s.vx*=460/spd; s.vy*=460/spd; }
+  s.x+=s.vx*dt; s.y+=s.vy*dt;
+  { const c=cxAt(s.y), h=hwAt(s.y)-58, dxc=s.x-c;
+    if(Math.abs(dxc)>h){ const sg=dxc>0?1:-1, e=3, c1=(cxAt(s.y+e)-cxAt(s.y-e))/(2*e), h1=(hwAt(s.y+e)-hwAt(s.y-e))/(2*e);
+      let nx=-sg, ny=sg*(c1+sg*h1); const nl=Math.hypot(nx,ny); nx/=nl; ny/=nl;
+      hitN(s,nx,ny,(Math.abs(dxc)-h)*Math.abs(nx),"w",hazAt(400-s.y,sg)?40:200); } }
+  obs.forEach((o,k) => {
+    if(Math.abs(o.y-s.y)>220) return;
+    if(o.k==="gate"){ const W=o.hw+30, segs=[]; let a=-W;
+      for(const hx of o.holes){ segs.push([a,hx-o.gr]); a=hx+o.gr; } segs.push([a,W]);
+      for(const [a0,b0] of segs){ if(b0<=a0) continue;
+        const px=Math.max(o.x+a0,Math.min(s.x,o.x+b0)), py=Math.max(o.y-13,Math.min(s.y,o.y+13)), ddx=s.x-px, ddy=s.y-py, dd=Math.hypot(ddx,ddy);
+        if(dd<RR) hitN(s,dd?ddx/dd:0,dd?ddy/dd:1,RR-dd,"g"+k,120); }
+      return; }
+    if(o.k==="rot"){ const ang=o.ph+o.w*s.t;
+      for(let b=0;b<o.bars;b++){ const th=ang+b*Math.PI/2, ux=Math.cos(th), uy=Math.sin(th), tt=Math.max(-o.L,Math.min(o.L,(s.x-o.x)*ux+(s.y-o.y)*uy)),
+          px=o.x+tt*ux, py=o.y+tt*uy, ddx=s.x-px, ddy=s.y-py, dd=Math.hypot(ddx,ddy);
+        if(dd<RR+10) hitN(s,dd?ddx/dd:1,dd?ddy/dd:0,RR+10-dd,"r"+k+b,o.spiky?30:70,-o.w*(py-o.y),o.w*(px-o.x)); }
+      return; }
+    const dx = ox(o,s.t)-s.x, dy = o.y-s.y, d = Math.hypot(dx/(o.k==="log"?1.7:1),dy)||1;
+    if(o.k==="whirlpool"){ if(d<150){ const f=(1-d/150)*220*dt; s.vx+=dx/d*f; s.vy+=dy/d*f*.6; } }
+    else if(o.k==="current"){ if(d<140) s.vx += o.dir*(1-d/140)*320*dt; }
+    else if(d<o.r+RR && (o.k!=="geyser"||Math.sin(s.t*2+o.ph)>.3)){
+      const nx=-dx/d, ny=-dy/d, vn=s.vx*nx+s.vy*ny;
+      s.x+=nx*(o.r+RR-d)*.5; s.y+=ny*(o.r+RR-d)*.5;
+      if(vn<0){ s.vx-=1.5*vn*nx; s.vy-=1.5*vn*ny; s.w+=(s.vx*ny-s.vy*nx)*.003;   // отскок и закрутка
+        if(-vn>70 && (hit[k]||0)<s.t){ hit[k]=s.t+.8; s.hp-=(-vn>260?2:1); splash(s.x,s.y); if(s.hp<=0) s.over=1; } }
+    }
+  });
+  if(s.y < -FIN){ s.over=1; s.win=1; }
+  if(s.over){ $("restartBtn").classList.remove("hidden"); say(s.win?"Финиш! 🎉":"Плот разбился. Попробуем ещё?"); }
+}
+
+function fart(side,ch){
+  const s = state, c = side[0], other = side==="host"?"guest":"host";
+  if(s["g"+c] < 10){ return; }                       // газа нет — пшик
+  ch = Math.min(ch,(s["g"+c]-10)/30);
+  s["g"+c] -= 10+30*ch;
+  let p = 60+170*ch;
+  if(s.t-lastP[other] < SYNC_WIN){ p*=1.7; s.sy++; flash=1; }
+  lastP[side]=s.t;
+  const ph = s.a+s["a"+c], jx=Math.sin(ph)*p, jy=-Math.cos(ph)*p, [rx,ry]=rim(side,s.a);
+  s.vx+=jx; s.vy+=jy; s.w+=(rx*jy-ry*jx)/I;             // импульс в точке на краю: тяга + момент
+  s["f"+c]++; s["w"+c]=ch;
+  burst(side, s.x, s.y, ph, ch, s.a);
+}
+
+function publish(){
+  const s = state; if(!s || !hasGuest) return;
+  const r = n => Math.round(n*100)/100;
+  set(ref(db,"rooms/"+room+"/s"),{x:r(s.x),y:r(s.y),a:r(s.a),ah:r(s.ah),ag:r(s.ag),vx:r(s.vx),vy:r(s.vy),hp:s.hp,t:r(s.t),
+    over:s.over,win:s.win,gh:Math.round(s.gh),gg:Math.round(s.gg),fh:s.fh,fg:s.fg,sy:s.sy,w:r(s.w),ch:r(s.ch),cg:r(s.cg),wh:r(s.wh),wg:r(s.wg)}).catch(e=>say("Ошибка синхронизации: "+e.message));
+}
+
+// гость по счётчикам понимает, что произошло, и рисует пуки у себя
+function onEvents(n){
+  if(seen.fh!==undefined){
+    if(n.fh>seen.fh) burst("host",view.x,view.y,n.a+n.ah,n.wh,n.a);
+    if(n.fg>seen.fg) burst("guest",view.x,view.y,n.a+n.ag,n.wg,n.a);
+    if(n.sy>seen.sy) flash=1;
+    if(n.hp<seen.hp) splash(view.x,view.y);
+    if(n.over && !seen.over){ say(n.win?"Финиш! 🎉":"Плот разбился. Ждём, пока хост начнёт заново."); }
+    if(!n.over && seen.over){ say("Новый заезд!"); }
+  }
+  seen = {fh:n.fh,fg:n.fg,sy:n.sy,hp:n.hp,over:n.over};
+}
+
+function burst(side,x,y,ph,ch=.6,ra=0){
+  const [dx,dy]=rim(side,ra), px=x+dx, py=y+dy, v=40+110*ch, col=GAS[looks[side].gas], sx=-Math.sin(ph), sy=Math.cos(ph);
+  const add=(n,o)=>{ for(let i=0;i<n;i++){ const k=.5+Math.random(); parts.push({x:px+sx*18+(Math.random()-.5)*14,y:py+sy*18+(Math.random()-.5)*14,h:8+Math.random()*6,
+    vx:sx*v*k*o.v+(Math.random()-.5)*o.j, vy:sy*v*k*o.v+(Math.random()-.5)*o.j, vh:o.vh*(.5+Math.random()), gr:0, l:o.l, l0:o.l, s:o.s*(.7+Math.random()*.6), gw:o.gw, a:o.a, c:o.c||col}); } };
+  add(5+Math.round(8*ch),{v:1.1,j:50,vh:15,l:.55,s:7+9*ch,gw:50+50*ch,a:.9});                    // яркое ядро
+  add(6+Math.round(10*ch),{v:.5,j:70,vh:25,l:1.1,s:11+14*ch,gw:60+90*ch,a:.5});                  // расширяющееся облако
+  add(3+Math.round(4*ch),{v:.25,j:50,vh:30,l:1.5,s:14+16*ch,gw:50+60*ch,a:.28,c:"#e8ffd0"});     // лёгкая дымка
+  ripples.push({x:px,y:py,l:1.6,p:ch});
+}
+function splash(x,y){ for(let i=0;i<22;i++) parts.push({x,y,h:6,vh:90+Math.random()*90,gr:420,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,l:.75,l0:.75,s:3+Math.random()*4,gw:0,a:.95,c:"#e8fbff"}); ripples.push({x,y,l:1.6,p:.5}); }
+
+// ---------- отрисовка ----------
+function frame(now){
+  raf = requestAnimationFrame(frame);
+  const dt = Math.min(.05,(now-lastFrame)/1000); lastFrame = now;
+  if(role==="guest"){
+    if(!snap) { ctx.clearRect(0,0,W,H); return; }
+    for(const k of ["x","y","a","ah","ag","t","w"]) view[k] += (snap[k]-view[k])*.3;
+    for(const k of ["hp","over","win","gh","gg","ch","cg"]) view[k] = snap[k];
+  }
+  if(!view) return;
+  parts = parts.filter(p=>p.l>0);
+  for(const p of parts){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vh-=(p.gr||0)*dt; p.h=Math.max(1,p.h+p.vh*dt); p.s+=(p.gw||0)*dt; p.l-=dt; p.vx*=.97; p.vy*=.97; }
+  if(parts.length>160) parts=parts.slice(-160);
+  flash = Math.max(0, flash-dt*1.5);
+  fdt=dt;
+  { const mv=Math.hypot(view.x-px0,view.y-py0), sp=mv/Math.max(dt,.001), acc=(sp-lastVs)/Math.max(dt,.001);
+    lean+=(Math.max(-.35,Math.min(.35,-acc*.0004))-lean)*Math.min(1,dt*6); lastVs=sp;
+    if(px0&&sp<900){ foamT-=dt; ringT-=dt;
+      if(sp>60&&foamT<=0){ foamT=.09; const bx=-(view.x-px0)/(mv||1), by=-(view.y-py0)/(mv||1);   // белый пенный след за плотом
+        parts.push({x:view.x+bx*60+(Math.random()-.5)*30,y:view.y+by*60+(Math.random()-.5)*30,h:1,vh:0,vx:0,vy:0,l:1.3,l0:1.3,s:9+Math.random()*7,gw:16,a:.6,c:"#ffffff"}); }
+      if(sp>130&&ringT<=0){ ringT=.28; ripples.push({x:view.x,y:view.y,l:1.6,p:.15}); } }
+    px0=view.x; py0=view.y; }
+  for(const k of ["host","guest"]) aS[k].rec=Math.max(0,aS[k].rec-dt*3); an2.fl=Math.max(0,an2.fl-dt*2.5);
+  for(const r of ripples) r.l-=dt; ripples=ripples.filter(r=>r.l>0).slice(-24);
+  draw(view);
+}
+
+const T=THREE, M=(c,o)=>new T.MeshLambertMaterial({color:c,flatShading:true,...o});
+const renderer=new T.WebGLRenderer({antialias:true}); renderer.setSize(W,H,false); renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); $("wrap").prepend(renderer.domElement);
+const scene=new T.Scene(); scene.background=new T.Color("#cdeeff"); scene.fog=new T.Fog("#cdeeff",700,2000);
+const camera=new T.PerspectiveCamera(52,W/H,5,3000); camera.position.set(0,300,740);
+scene.add(new T.HemisphereLight("#ffffff","#3a8a9a",1.05)); const sun=new T.DirectionalLight("#fff4d0",.8); sun.position.set(200,400,100); scene.add(sun);
+const wU={uT:{value:0},uZ:{value:0}};
+const water=new T.Mesh(new T.PlaneGeometry(1000,3200),new T.ShaderMaterial({uniforms:wU,
+ vertexShader:"varying vec2 vP; varying float vD; uniform float uZ; void main(){ vP=vec2(position.x,uZ-position.y); vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z; gl_Position=projectionMatrix*mv; }",
+ fragmentShader:"varying vec2 vP; varying float vD; uniform float uT; void main(){ vec2 p=vP; float b=.5+.5*sin(p.x*.02+p.y*.013+uT*.8); vec3 c=mix(vec3(.10,.50,.92),vec3(.22,.72,1.),b); float f=smoothstep(.88,1.,sin(p.x*.04+sin(p.y*.03+uT*.6)*2.5)*sin(p.y*.03-uT*.5+p.x*.01)); c=mix(c,vec3(1.),f*.7); float g=pow(max(0.,sin(p.x*.19+uT*2.7)*sin(p.y*.17-uT*2.1)),14.); c+=g*.45; c=mix(c,vec3(.80,.93,1.),smoothstep(700.,2000.,vD)); gl_FragColor=vec4(c,1.); }"}));
+water.rotation.x=-Math.PI/2; scene.add(water);
+const banks=new T.Group(); scene.add(banks);
+{ const N=Math.ceil((FIN+800)/70), mkI=(geo,c,n)=>{ const im=new T.InstancedMesh(geo,M(c),n); im.frustumCulled=false; return im; };
+  const m4=new T.Matrix4(), q=new T.Quaternion(), eu=new T.Euler(), v3=new T.Vector3(), one=new T.Vector3(1,1,1);
+  const bk=mkI(new T.BoxGeometry(70,24,80),"#f0a050",2*N), rl=mkI(new T.CylinderGeometry(9,9,80,8),"#4cc254",2*N), cl=mkI(new T.BoxGeometry(170,380,80),"#e8683c",2*N), bu=mkI(new T.IcosahedronGeometry(16,1),"#3fb04c",2*N);
+  const put=(im,i,x,y,z,al,rx)=>{ eu.set(rx||0,al,0,"YXZ"); q.setFromEuler(eu); m4.compose(v3.set(x-450,y,z),q,one); im.setMatrixAt(i,m4); };
+  for(let i=0;i<N;i++){ const z=520-i*70, c=cxAt(z), h=hwAt(z), al=Math.atan((cxAt(z+35)-cxAt(z-35))/70);
+    [-1,1].forEach((sg,j)=>{ const k=i*2+j; put(bk,k,c+sg*(h+35),12,z,al); put(rl,k,c+sg*(h+4),24,z,al,Math.PI/2); put(cl,k,c+sg*(h+155),190,z,al); put(bu,k,c+sg*(h+30),34,z,0); }); }
+  scene.add(bk,rl,cl,bu); }
+for(const hz of HAZ) for(const sg of (hz.s?[hz.s]:[-1,1])) for(let d=hz.d0; d<hz.d1; d+=50){   // розовые бортики с белыми шипами
+  const y=400-d, c=cxAt(y)+sg*(hwAt(y)-14), st=new T.Mesh(new T.BoxGeometry(26,16,50),M("#d63ca0")); st.position.set(c-450,12,y); scene.add(st);
+  for(let n=0;n<4;n++){ const cn=new T.Mesh(new T.ConeGeometry(5,18,5),M("#ffffff")); cn.position.set(c-450-sg*13,12,y+n*12-18); cn.rotation.z=sg*Math.PI/2; scene.add(cn); } }
+{ const f=new T.Group(); for(const sx of [-1,1]){ const p=new T.Mesh(new T.CylinderGeometry(8,8,140,8),M("#ffffff")); p.position.set(sx*265,70,0); f.add(p); }
+  const bn=new T.Mesh(new T.BoxGeometry(560,36,10),M("#ffd34a")); bn.position.y=135; f.add(bn); f.position.z=-FIN; scene.add(f); }
+const obsG=new T.Group(); scene.add(obsG); let obsM=[];
+function buildMeshes(){
+  while(obsG.children.length) obsG.remove(obsG.children[0]); obsM=[];
+  for(const o of obs){
+    const g=new T.Group(), r=o.r; let sp=null;
+    if(o.k==="gate"){ const W=o.hw+30, sh=new T.Shape(); sh.moveTo(-W,-100); sh.lineTo(W,-100); sh.lineTo(W,190); sh.lineTo(-W,190); sh.closePath();
+      for(const hx of o.holes){ const p=new T.Path(); p.absarc(hx,0,o.gr,0,Math.PI*2,true); sh.holes.push(p); }
+      const m=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:26,bevelEnabled:false}),M("#26262e")); m.position.z=-13; g.add(m);
+      for(const hx of o.holes){ const rm=new T.Mesh(new T.TorusGeometry(o.gr,5,6,28),M("#ffd34a")); rm.position.set(hx,0,14); g.add(rm); } }
+    else if(o.k==="rot"){ sp=new T.Group(); sp.position.y=14;
+      for(let b=0;b<o.bars;b++){ const bar=new T.Group(); bar.rotation.y=b*Math.PI/2; const m=new T.Mesh(new T.CylinderGeometry(9,9,o.L*2,10),M(o.spiky?"#d63ca0":"#e8502e")); m.rotation.z=Math.PI/2; bar.add(m);
+        if(o.spiky) for(let n=-4;n<=4;n++){ if(!n) continue; for(const sgn of [-1,1]){ const c=new T.Mesh(new T.ConeGeometry(4,13,5),M("#ffffff")); c.position.set(n*o.L/4.5,0,sgn*10); c.rotation.x=sgn*Math.PI/2; bar.add(c); } }
+        sp.add(bar); }
+      const hub=new T.Mesh(new T.CylinderGeometry(15,15,22,12),M("#ffd34a")); sp.add(hub); g.add(sp); }
+    else if(o.k==="rock"){ for(const [x,y,w,h] of [[0,0,1.8,1.4],[-.7,.9,1.1,1.2],[.6,.7,1,1.5]]){ const m=new T.Mesh(new T.BoxGeometry(r*w,r*h,r*1.3),M("#4a4a54")); m.position.set(x*r,r*(y+.5),0); m.rotation.y=x*.4; g.add(m); } }
+    else if(o.k==="log"){ sp=new T.Group(); sp.position.y=12; for(const sgn of [-1,1]){ const m=new T.Mesh(new T.CylinderGeometry(10,10,r*1.5,10),M("#d63ca0")); m.rotation.z=Math.PI/2; m.position.x=sgn*r*.8; sp.add(m); for(let n=0;n<5;n++){ const c=new T.Mesh(new T.ConeGeometry(4,12,5),M("#ffffff")); c.position.set(sgn*(r*.25+n*r*.3),12,0); sp.add(c); } } g.add(sp); }
+    else if(o.k==="whirlpool"){ sp=new T.Group(); for(let n=0;n<3;n++){ const m=new T.Mesh(new T.TorusGeometry(r+n*14,2.8,6,24,4.6),M("#e8fbff")); m.rotation.x=Math.PI/2; m.rotation.z=n*1.3; m.position.y=1; sp.add(m); } g.add(sp); }
+    else if(o.k==="bumper"){ const m=new T.Mesh(new T.CylinderGeometry(r*.6,r*.7,60,14),M("#f4a058")); m.position.y=30; g.add(m); const t=new T.Mesh(new T.SphereGeometry(r*.6,12,8),M("#ffc890")); t.position.y=62; g.add(t); }
+    else if(o.k==="windmill"){ const p=new T.Mesh(new T.CylinderGeometry(5,6,40,8),M("#dcb84a")); p.position.y=20; g.add(p); sp=new T.Group(); sp.position.y=42; for(let n=0;n<4;n++){ const b=new T.Mesh(new T.BoxGeometry(r*1.5,3,10),M("#d63ca0")); b.position.x=r*.75; const h=new T.Group(); h.rotation.y=n*Math.PI/2; h.add(b); sp.add(h); } g.add(sp); }
+    else if(o.k==="current"){ for(let n=-1;n<=1;n++){ const c=new T.Mesh(new T.ConeGeometry(11,26,4),M("#b0f4ff",{transparent:true,opacity:.85})); c.rotation.z=-o.dir*Math.PI/2; c.position.set(n*5,2,n*26); g.add(c); } }
+    else if(o.k==="mine"){ sp=new T.Group(); const m=new T.Mesh(new T.SphereGeometry(r*.7,12,8),M("#c83c3c")); sp.add(m); for(let n=0;n<8;n++){ const c=new T.Mesh(new T.ConeGeometry(4,12,5),M("#5a6268")); const a=n/8*Math.PI*2; c.position.set(Math.cos(a)*r*.8,0,Math.sin(a)*r*.8); c.rotation.z=-Math.cos(a)*1.4; c.rotation.x=Math.sin(a)*1.4; sp.add(c); } sp.position.y=r*.5; g.add(sp); }
+    else if(o.k==="shark"){ const f=new T.Mesh(new T.ConeGeometry(14,40,4),M("#6f8794")); f.position.y=20; f.rotation.y=Math.PI/4; g.add(f); const w=new T.Mesh(new T.TorusGeometry(24,2,5,18),M("#e8fbff")); w.rotation.x=Math.PI/2; w.position.y=1; g.add(w); }
+    else { const c=new T.Mesh(new T.CylinderGeometry(r*.6,r*.9,1,10),M("#b0f4ff",{transparent:true,opacity:.7})); sp=c; g.add(c); const b=new T.Mesh(new T.TorusGeometry(r,4,6,16),M("#fff")); b.rotation.x=Math.PI/2; b.position.y=1; g.add(b); }
+    g.userData={sp}; obsG.add(g); obsM.push(g);
+  }
+}
+const raft=new T.Group(); scene.add(raft);
+{ const base=new T.Mesh(new T.CylinderGeometry(68,70,8,28),M("#4fc8b8")); base.position.y=1; raft.add(base);
+  const deck=new T.Mesh(new T.CylinderGeometry(56,56,5,28),M("#8fcf6a")); deck.position.y=6; raft.add(deck);
+  for(let n=-3;n<=3;n++){ const l=new T.Mesh(new T.BoxGeometry(2,1,Math.sqrt(56*56-(n*16)**2)*2),M("#6aa84e")); l.position.set(n*16,9,0); raft.add(l); }
+  const tube=new T.Mesh(new T.TorusGeometry(62,9,10,32),M("#ffd9b8")); tube.rotation.x=Math.PI/2; tube.position.y=9; raft.add(tube);
+  const t2=new T.Mesh(new T.TorusGeometry(62,9.6,10,16,Math.PI),M("#ff7aa8")); t2.rotation.x=Math.PI/2; t2.position.y=9; raft.add(t2); }
+let camYaw=0, camP=.62, camD=380, camAuto=false, ripples=[]; const rip=[];
+const aS={host:{f:0,rec:0},guest:{f:0,rec:0}}, an2={hp:5,fl:0}; let lean=0, fdt=.016, px0=0, py0=0, lastVs=0, foamT=0, ringT=0;
+for(let i=0;i<24;i++){ const m=new T.Mesh(new T.RingGeometry(.82,1,40),new T.MeshBasicMaterial({color:0xffffff,transparent:true,side:T.DoubleSide})); m.rotation.x=-Math.PI/2; m.visible=false; scene.add(m); rip.push(m); }
+{ const sh=new T.Mesh(new T.CircleGeometry(78,28),new T.MeshBasicMaterial({color:0x06304a,transparent:true,opacity:.28})); sh.rotation.x=-Math.PI/2; sh.position.y=.5; raft.add(sh); }
+function tex(draw,w,h){ const c=document.createElement("canvas"); c.width=w; c.height=h; draw(c.getContext("2d"),w,h); return new T.CanvasTexture(c); }
+const startTex=new T.MeshBasicMaterial({map:tex((x,w,h)=>{ x.fillStyle="#e8402e"; x.fillRect(0,0,w,h); x.fillStyle="#fff"; x.font="bold 92px system-ui"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("START",w/2,h/2+4); },512,128)});
+{ const a=new T.Group(); for(const sx of [-1,1]){ const p=new T.Mesh(new T.CylinderGeometry(12,14,170,12),M("#4cc254")); p.position.set(sx*350,85,0); a.add(p); }
+  const bn=new T.Mesh(new T.BoxGeometry(720,60,18),[M("#4cc254"),M("#4cc254"),M("#4cc254"),M("#4cc254"),startTex,startTex]); bn.position.y=165; a.add(bn); a.position.z=250; scene.add(a); }
+{ const arrow=new T.MeshBasicMaterial({transparent:true,map:tex((x,w,h)=>{ x.fillStyle="#ffffff"; x.beginPath(); x.moveTo(w/2,8); x.lineTo(w-14,h*.55); x.lineTo(w*.64,h*.55); x.lineTo(w*.64,h-8); x.lineTo(w*.36,h-8); x.lineTo(w*.36,h*.55); x.lineTo(14,h*.55); x.closePath(); x.fill(); x.lineWidth=16; x.strokeStyle="#e8402e"; x.stroke(); },128,160)});
+  for(const sx of [-170,170]){ const m=new T.Mesh(new T.PlaneGeometry(90,112),arrow); m.rotation.x=-Math.PI/2; m.position.set(sx,.9,110); scene.add(m); }
+  for(const sx of [-1,1]){ const p=new T.Mesh(new T.CylinderGeometry(11,12,95,10),M("#c9854a")); p.position.set(sx*320,47,30); scene.add(p); const c=new T.Mesh(new T.SphereGeometry(12,10,8),M("#e8b070")); c.position.set(sx*320,97,30); scene.add(c); } }
+const pool=[]; const puffTex=tex((x,w,h)=>{ const g=x.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2); g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.45,"rgba(255,255,255,.6)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,w,h); },64,64);
+for(let i=0;i<160;i++){ const m=new T.Sprite(new T.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false})); m.visible=false; scene.add(m); pool.push(m); }
+const animG={host:null,guest:null}, animKey={};
+function label(txt){ const c=document.createElement("canvas"); c.width=256; c.height=64; const x=c.getContext("2d"); x.font="bold 38px system-ui"; x.textAlign="center"; x.lineWidth=7; x.strokeStyle="#12304a"; x.strokeText(txt,128,44); x.fillStyle="#fff"; x.fillText(txt,128,44);
+  const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false})); sp.scale.set(64,16,1); return sp; }
+function makeAnimal(an,hat,side){
+  const a=AN[an]||AN[0], g=new T.Group(), mk=(geo,c,x,y,z)=>{ const m=new T.Mesh(geo,M(c)); m.position.set(x,y,z); g.add(m); return m; };
+  mk(new T.SphereGeometry(15,12,10),a.b,0,16,6).scale.set(1,.9,1);
+  mk(new T.SphereGeometry(14,12,10),a.b,0,32,-3);
+  for(const x of [-10,10]) mk(new T.SphereGeometry(5,8,6),a.e,x,44,-1);
+  mk(new T.SphereGeometry(8,10,8),a.s,0,29,-14).scale.set(1.2,.8,1);
+  for(const x of [-6,6]){ mk(new T.SphereGeometry(3.6,8,6),"#ffffff",x,36,-13); mk(new T.SphereGeometry(1.8,6,5),"#2a1a24",x,36,-16); }
+  { const ar=new T.Mesh(new T.ConeGeometry(7,18,4),new T.MeshBasicMaterial({color:0xffe060})); ar.rotation.x=-Math.PI/2; ar.position.set(0,3,-36); g.add(ar); }
+  g.userData.arms=[-1,1].map(sx=>{ const p=new T.Group(); p.position.set(sx*15,24,0); const am=new T.Mesh(new T.CylinderGeometry(4.2,3.6,17,8),M(a.b)); am.position.y=-8; p.add(am); const hd=new T.Mesh(new T.SphereGeometry(4.6,8,6),M(a.s)); hd.position.y=-17.5; p.add(hd); g.add(p); return p; });
+  if(hat===1) mk(new T.ConeGeometry(10,24,8),"#ff6fa8",0,52,-2);
+  if(hat===2) mk(new T.CylinderGeometry(10,12,9,8),"#ffd34a",0,47,-2);
+  if(hat===3){ mk(new T.ConeGeometry(7,12,4),"#ff6fa8",8,46,-2).rotation.z=-Math.PI/2; mk(new T.ConeGeometry(7,12,4),"#ff6fa8",-8,46,-2).rotation.z=Math.PI/2; }
+  const lb=label(side==="host"?"Хост":"Гость"); lb.position.set(0,74,0); g.add(lb);
+  return g;
+}
+function render3D(s){
+  const t=s.t, X=s.x-450, Z=s.y;
+  const E0=(role==="host"?state:snap)||s; if(E0.hp<an2.hp) an2.fl=1; an2.hp=E0.hp;
+  wU.uT.value=performance.now()/1000; wU.uZ.value=Z; water.position.z=Z; banks.position.z=Z;
+  raft.position.set(X,Math.sin(t*5.8)*1.4,Z); raft.rotation.x=Math.sin(t*50)*an2.fl*.05; raft.rotation.y=-s.a; raft.rotation.z=Math.sin(t*4.6)*.03+Math.max(-.12,Math.min(.12,-(s.w||0)*.05));
+  for(const [side,cx] of [["host",-46],["guest",46]]){
+    const L=looks[side], key=L.an+"|"+L.hat;
+    if(animKey[side]!==key){ if(animG[side]) raft.remove(animG[side]); animG[side]=makeAnimal(L.an,L.hat,side); raft.add(animG[side]); animKey[side]=key; }
+    const g=animG[side], ch=s["c"+side[0]]||0;
+    g.position.set(cx,8+Math.sin(t*5.2+cx)*1.2,14); g.rotation.y=-s["a"+side[0]];
+    const ar=aS[side], E=(role==="host"?state:snap)||s;
+    if(E["f"+side[0]]>ar.f) ar.rec=1; ar.f=E["f"+side[0]];
+    const rec=ar.rec, fl=an2.fl;
+    g.scale.set(1.25*(1+ch*.12-rec*.05),1.25*(1-ch*.18+rec*.1),1.25*(1+ch*.12-rec*.05));
+    g.position.x+=ch*Math.sin(t*60)*1.2+Math.sin(t*50)*fl*3;
+    g.rotation.x=-rec*.45+lean; g.rotation.z=-Math.max(-.6,Math.min(.6,(s.w||0)*.2));
+    g.userData.arms.forEach((p,i)=>{ p.rotation.x=Math.sin(t*3+i*2)*.15-ch*1.5-fl*2+rec*.6; p.rotation.z=(i?-1:1)*(.25+fl*.7+ch*.2); });
+  }
+  obs.forEach((o,i)=>{
+    const m=obsM[i], x=ox(o,t)-450; m.position.set(x,0,o.y);
+    if(o.k==="whirlpool") m.userData.sp.rotation.y=-t*1.4;
+    else if(o.k==="windmill") m.userData.sp.rotation.y=t*2;
+    else if(o.k==="rot") m.userData.sp.rotation.y=-(o.ph+o.w*t);
+    else if(o.k==="log") m.userData.sp.rotation.y=t*1.6;
+    else if(o.k==="mine") m.position.y=Math.sin(t*2+o.ph)*3, m.userData.sp.rotation.y=t;
+    else if(o.k==="shark") m.rotation.y=Math.cos(t*.9+o.ph)>0?0:Math.PI;
+    else if(o.k==="geyser"){ const a=Math.max(.05,Math.sin(t*2+o.ph)); m.userData.sp.scale.y=a>.3?a*90:1; m.userData.sp.position.y=a>.3?a*45:0; }
+  });
+  if(camAuto){ let d=-s.a-camYaw; d=Math.atan2(Math.sin(d),Math.cos(d)); camYaw+=d*.02; }
+  const cs=Math.sin(camYaw), cc=Math.cos(camYaw), dh=camD*Math.cos(camP), dv=camD*Math.sin(camP);
+  camera.position.x+=((X+cs*dh)-camera.position.x)*.2; camera.position.y+=(dv-camera.position.y)*.2; camera.position.z+=((Z+cc*dh)-camera.position.z)*.2;
+  camera.position.x+=(Math.random()-.5)*an2.fl*8;
+  camera.lookAt(X-cs*120,20,Z-cc*120);
+  pool.forEach((m,i)=>{ const p=parts[i]; if(!p){ m.visible=false; return; } m.visible=true; m.position.set(p.x-450,6+p.h,p.y);
+    m.scale.setScalar(p.s*2.2); m.material.color.set(p.c); m.material.opacity=Math.max(0,p.l/(p.l0||.8))*(p.a||.8); });
+  rip.forEach((m,i)=>{ const r=ripples[i]; if(!r){ m.visible=false; return; } const k=1-r.l/1.6; m.visible=true; m.position.set(r.x-450,.8,r.y); m.scale.setScalar(14+k*(50+r.p*60)); m.material.opacity=(1-k)*.7; });
+  renderer.render(scene,camera);
+}
+
+function rrect(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+
+function draw(s){
+  render3D(s); ctx.clearRect(0,0,W,H);
+  // HUD
+  ctx.textAlign="left"; ctx.fillStyle="rgba(3,10,20,.78)"; rrect(12,10,268,124,13); ctx.fill();
+  ctx.fillStyle="#fff"; ctx.font="bold 18px system-ui"; ctx.fillText("❤️ ".repeat(Math.max(0,s.hp)),26,38);
+  ctx.font="13px system-ui"; ctx.fillText("Пройдено: "+Math.max(0,Math.floor((400-s.y)/FIN*100))+"%",26,58);
+  [["Хост",s.gh,"#e85a4a"],["Гость",s.gg,"#4aa0e0"]].forEach(([n,v,c],i)=>{
+    ctx.fillStyle="#b0c4d8"; ctx.fillText("Газ "+n,26,82+i*24);
+    ctx.fillStyle="#1e3040"; rrect(100,72+i*24,156,9,4); ctx.fill();
+    ctx.fillStyle=v<10?"#e05050":c; rrect(100,72+i*24,156*v/100,9,4); ctx.fill();
+    ctx.fillStyle="#ffe060"; rrect(100,83+i*24,156*(i?s.cg:s.ch),5,2); ctx.fill();
+  });
+  if(Math.hypot(s.vx,s.vy)<15 && !s.over && !(s.ch||s.cg)){ ctx.fillStyle="rgba(2,14,24,.6)"; rrect(210,H-56,480,38,11); ctx.fill(); ctx.fillStyle="#e4ffc0"; ctx.font="bold 15px system-ui"; ctx.textAlign="center"; ctx.fillText("Зажми ПУК, чтобы зарядить. Отпусти — поехали 💨",W/2,H-31); ctx.textAlign="left"; }
+  if(flash>0){ ctx.globalAlpha=Math.min(1,flash); ctx.fillStyle="#c4f05e"; ctx.font="bold 34px system-ui"; ctx.textAlign="center"; ctx.fillText("ВМЕСТЕ! ×1.7",W/2,120); ctx.globalAlpha=1; ctx.textAlign="left"; }
+  if(s.over){
+    ctx.fillStyle="rgba(2,8,16,.8)"; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.font="bold 38px system-ui";
+    ctx.fillText(s.win?"ФИНИШ! 🎉":"ПЛОТ РАЗБИЛСЯ",W/2,H/2); ctx.textAlign="left";
+  }
+}
+
+// ---------- ввод ----------
+function hold(key,on){
+  if(!!inp[key]===on) return; inp[key]=on?1:0;
+  if(role==="guest") set(ref(db,"rooms/"+room+"/in/guest"),{left:inp.left,right:inp.right,fart:inp.fart}).catch(e=>say("Ошибка отправки: "+e.message));
+}
+function bind(id,key){
+  const el=$(id);
+  el.addEventListener("pointerdown",e=>{e.preventDefault();hold(key,true);});
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>hold(key,false)));
+}
+bind("leftBtn","left"); bind("rightBtn","right"); bind("fartBtn","fart");
+{ const el=$("wrap"); let drag=null;
+  el.addEventListener("pointerdown",e=>{ drag={x:e.clientX,y:e.clientY}; el.setPointerCapture(e.pointerId); });
+  el.addEventListener("pointermove",e=>{ if(!drag) return; camYaw-=(e.clientX-drag.x)*.006; camP=Math.max(.2,Math.min(1.3,camP+(e.clientY-drag.y)*.004)); drag={x:e.clientX,y:e.clientY}; camAuto=false; $("camBtn").textContent="🎥 Камера: вручную"; });
+  ["pointerup","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>{ drag=null; }));
+  el.addEventListener("wheel",e=>{ e.preventDefault(); camD=Math.max(200,Math.min(560,camD+e.deltaY*.4)); },{passive:false});
+  $("camBtn").onclick=()=>{ camAuto=!camAuto; $("camBtn").textContent=camAuto?"🎥 Камера: за плотом":"🎥 Камера: вручную"; }; }
+const keyMap = k => k==="ArrowLeft"||k==="a"||k==="A"?"left" : k==="ArrowRight"||k==="d"||k==="D"?"right" : k===" "?"fart" : null;
+addEventListener("keydown",e=>{ const k=keyMap(e.key); if(k){ e.preventDefault(); hold(k,true);} });
+addEventListener("keyup",e=>{ const k=keyMap(e.key); if(k) hold(k,false); });
+addEventListener("blur",()=>{ ["left","right","fart"].forEach(k=>hold(k,false)); });
+
+$("restartBtn").onclick = async () => {
+  if(role!=="host") return;
+  const seed = Math.floor(Math.random()*1e9);
+  build(seed); state=fresh(); view=state; hit={}; parts=[]; lastP={host:-9,guest:-9};
+  $("restartBtn").classList.add("hidden");
+  await update(rr,{seed}); say("Новый заезд!");
+};
+$("createBtn").onclick = createRoom;
+$("joinBtn").onclick = joinRoom;
+$("copyBtn").onclick = () => navigator.clipboard?.writeText(room).then(()=>{ $("copyBtn").textContent="Скопировано!"; setTimeout(()=>$("copyBtn").textContent="Копировать",1500); });
+$("leaveBtn").onclick = async () => {
+  clearInterval(simTimer); clearInterval(pubTimer); cancelAnimationFrame(raf); unsubs.forEach(u=>u()); unsubs=[];
+  try{ if(role==="host") await remove(rr); else await update(rr,{guest:null}); }catch(e){}
+  room=null; role=null; state=null; snap=null; view=null; hasGuest=false;
+  $("play").classList.add("hidden"); $("lobby").classList.remove("hidden"); $("invite").classList.add("hidden");
+  $("connection").textContent = "Ты вышла из комнаты.";
+};
+</script>
+</body>
+</html>
